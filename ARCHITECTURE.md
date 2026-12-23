@@ -58,3 +58,5 @@ TODO
 - **External hashing dependency (`bcrypt`/`argon2`)**: Rejected in favor of Node's built-in `crypto.scryptSync` with per-password random 16-byte salts and `crypto.timingSafeEqual` to avoid native build issues.
 - **Auto-replacing cart on cross-restaurant add**: Rejected in favor of returning `DIFFERENT_RESTAURANT` (409) and requiring explicit `replaceCart: true`.
 - **Background worker for order status transitions**: Rejected in favor of deriving `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` purely from `placed_at` and `now` (with SSE polling/pushing deltas).
+- **Sessionful in-memory MCP transport**: Rejected in favor of `@modelcontextprotocol/server` v2 `createMcpHandler` with stateless per-request serving so `/mcp` works reliably on serverless Next.js/Vercel without sticky sessions.
+- **Accepting `userId` in MCP tool arguments**: Rejected; `route.ts` verifies the Bearer token and passes `AuthenticatedUser` via `authInfo.extra.user` into the per-request `McpServer` factory.

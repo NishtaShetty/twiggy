@@ -277,8 +277,17 @@ export async function getMenu(
 
   return {
     restaurant: {
-      ...rest,
+      id: rest.id,
+      name: rest.name,
+      city: rest.city,
+      cuisine: rest.cuisine,
+      lat: rest.lat,
+      lng: rest.lng,
+      rating: rest.rating,
+      openHours: rest.openHours,
+      isOpen: rest.isOpen,
       isOpenNow: isRestaurantOpen(rest, clock()),
+      priceBand: rest.priceBand,
     },
     dishes: menuDishes,
   };

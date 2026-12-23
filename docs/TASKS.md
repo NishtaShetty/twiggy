@@ -13,9 +13,9 @@
 - [x] Menus, carts, closed-restaurant rules
 - [x] Order lifecycle and cancel
 ## 5. MCP
-- [ ] Eight required tools plus `update_cart_item`
-- [ ] Confirmation id: expiry, single use, invalidation
-- [ ] Allergen, diet, budget, injection tests
+- [x] Eight required tools plus `update_cart_item`
+- [x] Confirmation id: expiry, single use, invalidation
+- [x] Allergen, diet, budget, injection tests
 - [ ] Manual run in Inspector and Claude
 ## 6. Deploy
 - [ ] Public deployment
