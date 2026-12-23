@@ -51,3 +51,5 @@ TODO
 - **Auto-generated UUIDs for restaurants/dishes**: Rejected because automated tests and `intents.json` reference canonical IDs (`R001`, `D0001`).
 - **Allowing `spice_level` 1–5 only in seed validation**: Rejected after finding 430 dishes in `dishes.json` with `spice_level: 0`.
 - **Single `raw_price` without fee/tax fields**: Rejected in favor of explicit `subtotal_paise`, `delivery_fee_paise` (0), `tax_paise` (0), and `total_paise` so fees can be audited and changed in one function.
+- **JWTs for API/session tokens**: Rejected in favor of opaque `tg_` random tokens whose SHA-256 hashes are stored in `api_tokens`, enabling instant revocation on logout and zero secret-key rotation issues.
+- **External hashing dependency (`bcrypt`/`argon2`)**: Rejected in favor of Node's built-in `crypto.scryptSync` with per-password random 16-byte salts and `crypto.timingSafeEqual` to avoid native build issues.

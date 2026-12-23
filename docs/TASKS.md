@@ -5,9 +5,9 @@
 ## 2. Data
 - [ ] Schema, migrations, seed script
 ## 3. Auth
-- [ ] Sign up, log in, profile
-- [ ] `/api/eval/token`
-- [ ] Per-user isolation tests
+- [x] Sign up, log in, profile
+- [x] `/api/eval/token`
+- [x] Per-user isolation tests
 ## 4. Commerce
 - [ ] Search filters and ETA
 - [ ] Menus, carts, closed-restaurant rules
