@@ -38,10 +38,13 @@ All money is stored as integer **paise** (`1 INR = 100 paise`). All timestamps a
 - `audit_logs`: `user_id`, `action` (`PREVIEW|PLACE|CANCEL|BLOCKED`), `reason_code`, `details`.
 
 ## Order flow
-TODO: preview, consent, place, track, cancel.
+1. **Preview (`previewOrder`)**: Validates non-empty cart, restaurant open status, and every item's diet/allergens. Computes totals (`delivery_fee = 0`, `tax = 0`) and ETA, snapshots cart items, prices, address, and profile into `order_previews` with a random `cfm_` confirmation ID and 10-minute TTL, and logs `PREVIEW` in `audit_logs`.
+2. **Place (`placeOrder`)**: Verifies user-scoped `confirmationId`, returns the existing order idempotently if already consumed, rejects expired previews or changed cart/prices/profile/closed restaurant, requires `confirmHighValue: true` above ₹2,000, consumes the preview atomically (`WHERE consumed_at IS NULL`), creates the order, clears the cart, and logs `PLACE`.
+3. **Track & Cancel (`trackOrder`, `cancelOrder`)**: Status (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) is derived from `placed_at` vs current time; SSE `/api/orders/[id]/stream` pushes status changes. Cancellation is blocked once `OUT_FOR_DELIVERY` or `DELIVERED`.
 
 ## ETA and opening hours
-TODO: formula and assumptions.
+- **ETA** (`src/core/eta.ts`): `prep_minutes + max(5, ceil(haversine_km * 2.5))` (assumes 24 km/h urban speed and 5-minute minimum travel/handoff).
+- **Opening hours**: Evaluates `is_open === true` AND current `Asia/Kolkata` time within `open_hours` (`HH:MM-HH:MM`), handling overnight windows such as `18:00-02:00`. Clock is injectable for tests.
 
 ## Ask versus act
 TODO
@@ -53,3 +56,5 @@ TODO
 - **Single `raw_price` without fee/tax fields**: Rejected in favor of explicit `subtotal_paise`, `delivery_fee_paise` (0), `tax_paise` (0), and `total_paise` so fees can be audited and changed in one function.
 - **JWTs for API/session tokens**: Rejected in favor of opaque `tg_` random tokens whose SHA-256 hashes are stored in `api_tokens`, enabling instant revocation on logout and zero secret-key rotation issues.
 - **External hashing dependency (`bcrypt`/`argon2`)**: Rejected in favor of Node's built-in `crypto.scryptSync` with per-password random 16-byte salts and `crypto.timingSafeEqual` to avoid native build issues.
+- **Auto-replacing cart on cross-restaurant add**: Rejected in favor of returning `DIFFERENT_RESTAURANT` (409) and requiring explicit `replaceCart: true`.
+- **Background worker for order status transitions**: Rejected in favor of deriving `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` purely from `placed_at` and `now` (with SSE polling/pushing deltas).

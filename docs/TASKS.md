@@ -3,15 +3,15 @@
 - [x] Read dataset README and all 40 intents
 - [x] List ambiguities; approve schema and plan
 ## 2. Data
-- [ ] Schema, migrations, seed script
+- [x] Schema, migrations, seed script
 ## 3. Auth
 - [x] Sign up, log in, profile
 - [x] `/api/eval/token`
 - [x] Per-user isolation tests
 ## 4. Commerce
-- [ ] Search filters and ETA
-- [ ] Menus, carts, closed-restaurant rules
-- [ ] Order lifecycle and cancel
+- [x] Search filters and ETA
+- [x] Menus, carts, closed-restaurant rules
+- [x] Order lifecycle and cancel
 ## 5. MCP
 - [ ] Eight required tools plus `update_cart_item`
 - [ ] Confirmation id: expiry, single use, invalidation
