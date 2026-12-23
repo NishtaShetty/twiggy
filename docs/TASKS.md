@@ -20,8 +20,8 @@
 ## 6. Deploy
 - [ ] Public deployment
 ## 7. Genie
-- [ ] Streaming chat, tool trace, live cart
-- [ ] Multi-turn edits, clarifying question, consent gate
+- [x] Streaming chat, tool trace, live cart
+- [x] Multi-turn edits, clarifying question, consent gate
 ## 8. Evals
 - [ ] Runner for all 40 intents
 - [ ] Results in README, failures logged

@@ -47,7 +47,8 @@ All money is stored as integer **paise** (`1 INR = 100 paise`). All timestamps a
 - **Opening hours**: Evaluates `is_open === true` AND current `Asia/Kolkata` time within `open_hours` (`HH:MM-HH:MM`), handling overnight windows such as `18:00-02:00`. Clock is injectable for tests.
 
 ## Ask versus act
-TODO
+- **Clarify (ask 1 question)** only when the request has no actionable target (`"something nice"`, `"make it two"` with an empty cart) or triggers a destructive/high-impact branch (`DIFFERENT_RESTAURANT` replacement, `> ₹2,000` second confirmation).
+- **Act** when constraints are clear (or can be safely inferred from profile `city`, `diet`, `allergens`, `budget`), stating any assumptions, and **always** stop after `preview_order` to ask for `"yes"` before `place_order` (enforced in code by `checkGenieConsentGate` in `src/agent/consent.ts`).
 
 ## Rejected alternatives
 - **Floating-point rupees for money**: Rejected in favor of integer paise (`price_paise`, `total_paise`) to avoid rounding drift across cart totals, previews, and ₹2,000 threshold checks.
@@ -60,3 +61,5 @@ TODO
 - **Background worker for order status transitions**: Rejected in favor of deriving `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` purely from `placed_at` and `now` (with SSE polling/pushing deltas).
 - **Sessionful in-memory MCP transport**: Rejected in favor of `@modelcontextprotocol/server` v2 `createMcpHandler` with stateless per-request serving so `/mcp` works reliably on serverless Next.js/Vercel without sticky sessions.
 - **Accepting `userId` in MCP tool arguments**: Rejected; `route.ts` verifies the Bearer token and passes `AuthenticatedUser` via `authInfo.extra.user` into the per-request `McpServer` factory.
+- **Prompt-only confirmation rule in Genie**: Rejected in favor of a code-level `checkGenieConsentGate` around `place_order` that requires `confirmation_id` from a prior turn AND an explicit approval message (`yes`/`confirm`/etc.).
+- **Direct service-layer calls from Genie**: Rejected; Genie connects to `createTwiggyMcpServer` over `InMemoryTransport` + `@modelcontextprotocol/client`, so every action uses the exact same MCP tools and schemas.

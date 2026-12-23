@@ -14,9 +14,12 @@
     "db:seed": "tsx src/db/seed.ts"
   },
   "dependencies": {
+    "@ai-sdk/groq": "^4.0.101",
+    "@ai-sdk/react": "^4.0.214",
     "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "@neondatabase/serverless": "^1.0.0",
+    "ai": "^7.1.18",
     "drizzle-orm": "^0.41.0",
     "next": "^15.3.0",
     "react": "^19.0.0",
