@@ -1,0 +1,53 @@
+# Architecture
+Status: **planned design**. Update as the code is built.
+
+```mermaid
+flowchart LR
+  C[External MCP client] --> M[MCP server /mcp]
+  G[Genie web agent] --> M
+  W[Web UI and REST API] --> S[Service layer and guardrails]
+  M --> S
+  S --> D[(Postgres)]
+```
+
+## Key decisions
+| Decision | Why |
+|---|---|
+| One service layer | A rule is written once and applies to every entry point |
+| Guardrails in code | A model can be talked out of a prompt rule |
+| User identity from the token only | A tool argument cannot switch users |
+| Confirmation id stored server-side, single use | No order without a current preview |
+| Separate consent gate in Genie | An id proves a preview happened, not that the user agreed |
+| Order status from timestamps | No background worker needed |
+| Descriptions never sent to a model | Removes that injection route |
+
+## Limit to be honest about
+An external MCP client's model can call `preview_order` and `place_order` back to back. The server cannot verify that a person said yes there.
+
+## Data model
+All money is stored as integer **paise** (`1 INR = 100 paise`). All timestamps are UTC (`timestamptz`), with opening hours evaluated in `Asia/Kolkata`.
+
+- `users`: profile (`city`, `address`, `lat`, `lng`, `diet`, `allergens`, `default_budget_paise`), `email`, `password_hash`, `is_eval`.
+- `api_tokens`: `user_id`, `token_hash` (SHA-256), `expires_at`.
+- `restaurants`: canonical IDs `R001`–`R120`, `city`, `cuisine`, `description` (untrusted, never sent to any LLM), `lat`, `lng`, `rating`, `open_hours`, `is_open`, `price_band`.
+- `dishes`: canonical IDs `D0001`–`D3000`, `restaurant_id`, `name`, `veg_type` (`veg|egg|nonveg`), `jain_friendly`, `spice_level` (`0..5`), `allergens` (`jsonb`), `price_paise`, `prep_minutes`, `rating`.
+- `carts` & `cart_items`: one cart per user (`carts.user_id` unique), scoped to one restaurant at a time.
+- `order_previews`: random `confirmation_id`, `user_id`, `items_snapshot`, `subtotal_paise`, `delivery_fee_paise`, `tax_paise`, `total_paise`, `address_snapshot`, `profile_snapshot`, `expires_at`, `consumed_at`, `order_id`.
+- `orders`: `user_id`, `restaurant_id`, `confirmation_id`, `items_snapshot`, totals in paise, `delivery_address`, `eta_minutes`, `placed_at`, `cancelled_at`. Status is derived from `placed_at` and `cancelled_at` vs current time.
+- `conversations` & `messages`: per-user chat history plus `session_diet` and `session_allergens`.
+- `audit_logs`: `user_id`, `action` (`PREVIEW|PLACE|CANCEL|BLOCKED`), `reason_code`, `details`.
+
+## Order flow
+TODO: preview, consent, place, track, cancel.
+
+## ETA and opening hours
+TODO: formula and assumptions.
+
+## Ask versus act
+TODO
+
+## Rejected alternatives
+- **Floating-point rupees for money**: Rejected in favor of integer paise (`price_paise`, `total_paise`) to avoid rounding drift across cart totals, previews, and ₹2,000 threshold checks.
+- **Auto-generated UUIDs for restaurants/dishes**: Rejected because automated tests and `intents.json` reference canonical IDs (`R001`, `D0001`).
+- **Allowing `spice_level` 1–5 only in seed validation**: Rejected after finding 430 dishes in `dishes.json` with `spice_level: 0`.
+- **Single `raw_price` without fee/tax fields**: Rejected in favor of explicit `subtotal_paise`, `delivery_fee_paise` (0), `tax_paise` (0), and `total_paise` so fees can be audited and changed in one function.
