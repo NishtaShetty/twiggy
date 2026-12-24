@@ -303,3 +303,54 @@ export async function updateUserProfile(
   }
   return toAuthenticatedUser(updated);
 }
+
+export async function findOrCreateOAuthUser(input: {
+  email: string;
+  name?: string | null;
+}): Promise<{ user: AuthenticatedUser; token: string; isNew: boolean }> {
+  const db = getDb();
+  const emailNormalized = input.email.trim().toLowerCase();
+
+  const [existing] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, emailNormalized))
+    .limit(1);
+
+  let userRow = existing;
+  let isNew = false;
+
+  if (!userRow) {
+    const defaultCity = resolveCity("Bengaluru")!;
+    const [created] = await db
+      .insert(users)
+      .values({
+        email: emailNormalized,
+        passwordHash: null,
+        name: input.name?.trim() || emailNormalized.split("@")[0] || "Twiggy User",
+        city: defaultCity.name,
+        address: defaultCity.defaultAddress,
+        lat: defaultCity.lat,
+        lng: defaultCity.lng,
+        diet: "veg",
+        allergens: [],
+        defaultBudgetPaise: 50000,
+        isEval: false,
+      })
+      .returning();
+
+    if (!created) throw new Error("Failed to create OAuth user");
+    userRow = created;
+    isNew = true;
+  }
+
+  const rawToken = generateRawToken();
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  await db.insert(apiTokens).values({
+    userId: userRow.id,
+    tokenHash: hashToken(rawToken),
+    expiresAt,
+  });
+
+  return { user: toAuthenticatedUser(userRow), token: rawToken, isNew };
+}

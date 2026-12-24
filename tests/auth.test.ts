@@ -365,4 +365,24 @@ describe("auth routes and per-user isolation", () => {
     );
     expect(limited.status).toBe(429);
   });
+
+  it("creates or reuses an OAuth user on Google login without duplicating accounts", async () => {
+    const { findOrCreateOAuthUser } = await import("@/core/auth");
+
+    const first = await findOrCreateOAuthUser({
+      email: "Nishta@Gmail.com",
+      name: "Nishta",
+    });
+    expect(first.isNew).toBe(true);
+    expect(first.user.email).toBe("nishta@gmail.com");
+    expect(first.token.startsWith("tg_")).toBe(true);
+
+    const second = await findOrCreateOAuthUser({
+      email: "nishta@gmail.com",
+      name: "Nishta",
+    });
+    expect(second.isNew).toBe(false);
+    expect(second.user.id).toBe(first.user.id);
+    expect(second.token).not.toBe(first.token);
+  });
 });
