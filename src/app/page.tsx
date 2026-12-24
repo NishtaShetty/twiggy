@@ -89,18 +89,18 @@ function SkylineIllustration() {
     <svg viewBox="0 0 560 150" fill="none" className="skyline-box" aria-hidden="true">
       <defs>
         <radialGradient id="sunGlow" cx="50%" cy="55%" r="50%">
-          <stop offset="0%" stopColor="#fb923c" stopOpacity="0.55" />
-          <stop offset="100%" stopColor="#fb923c" stopOpacity="0" />
+          <stop offset="0%" stopColor="#fed7aa" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="#fed7aa" stopOpacity="0" />
         </radialGradient>
       </defs>
       <circle cx="280" cy="82" r="64" fill="url(#sunGlow)" />
       {/* Birds */}
-      <path d="M388 38c4-3 8-2 10 1 3-3 7-3 10 0" stroke="#ea580c" strokeWidth="1.2" strokeLinecap="round" opacity="0.7" />
-      <path d="M408 48c3-2 6-1 8 1 2-2 5-2 7 0" stroke="#ea580c" strokeWidth="1.1" strokeLinecap="round" opacity="0.7" />
+      <path d="M388 38c4-3 8-2 10 1 3-3 7-3 10 0" stroke="#94a3b8" strokeWidth="1.2" strokeLinecap="round" opacity="0.8" />
+      <path d="M408 48c3-2 6-1 8 1 2-2 5-2 7 0" stroke="#94a3b8" strokeWidth="1.1" strokeLinecap="round" opacity="0.8" />
       {/* Horizon curve */}
-      <path d="M30 132 Q280 112 530 132" stroke="#f97316" strokeWidth="1.2" opacity="0.55" />
+      <path d="M30 132 Q280 112 530 132" stroke="#cbd5e1" strokeWidth="1.3" />
       {/* Minaret & domes left */}
-      <g stroke="#ea580c" strokeWidth="1.3" strokeLinejoin="round" opacity="0.75">
+      <g stroke="#64748b" strokeWidth="1.3" strokeLinejoin="round" opacity="0.72">
         <path d="M108 126V92l6-8 6 8v34" />
         <path d="M111 84c0-5 6-5 6 0" />
         <rect x="138" y="102" width="46" height="22" rx="1" />
@@ -388,24 +388,23 @@ export default function GeniePage() {
 
   return (
     <div className="studio-shell">
-      {/* Subtle corner waves, ambient glass glow orbs & botanical line art */}
+      {/* Subtle ambient slate/amber orbs & clean geometric waves */}
       <svg className="bg-decor" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <radialGradient id="orbOrange1" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#fb923c" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#fb923c" stopOpacity="0" />
+            <stop offset="0%" stopColor="#cbd5e1" stopOpacity="0.4" />
+            <stop offset="100%" stopColor="#cbd5e1" stopOpacity="0" />
           </radialGradient>
           <radialGradient id="orbOrange2" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#f97316" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#f97316" stopOpacity="0" />
+            <stop offset="0%" stopColor="#fdba74" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#fdba74" stopOpacity="0" />
           </radialGradient>
         </defs>
-        <circle cx="420" cy="480" r="260" fill="url(#orbOrange1)" />
-        <circle cx="1140" cy="260" r="240" fill="url(#orbOrange2)" />
-        <path d="M0 0 H420 C310 90 190 145 0 210 Z" fill="#fdba74" opacity="0.34" />
-        <path d="M0 0 H290 C210 70 120 110 0 150 Z" fill="#fb923c" opacity="0.18" />
-        <path d="M1440 900 H820 C1020 775 1230 695 1440 650 Z" fill="#fb923c" opacity="0.28" />
-        <g stroke="#ea580c" strokeWidth="1.2" fill="none" opacity="0.4">
+        <circle cx="380" cy="460" r="280" fill="url(#orbOrange1)" />
+        <circle cx="1120" cy="240" r="260" fill="url(#orbOrange2)" />
+        <path d="M0 0 H420 C310 90 190 145 0 210 Z" fill="#e2e8f0" opacity="0.42" />
+        <path d="M1440 900 H820 C1020 775 1230 695 1440 650 Z" fill="#dbeafe" opacity="0.35" />
+        <g stroke="#94a3b8" strokeWidth="1.2" fill="none" opacity="0.45">
           <path d="M85 885 C105 835 125 790 165 750" />
           <ellipse cx="122" cy="805" rx="18" ry="8" transform="rotate(-35 122 805)" />
           <ellipse cx="148" cy="775" rx="15" ry="7" transform="rotate(20 148 775)" />
