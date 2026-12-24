@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"];
@@ -20,12 +20,6 @@ export default function LoginPage() {
   const [budget, setBudget] = useState(500);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const err = params.get("error");
-    if (err) setError(err);
-  }, []);
 
   function toggleAllergen(tag: string) {
     setAllergens((prev) =>
@@ -247,14 +241,7 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 8 }}>
-          <a
-            href="/api/auth/google"
-            className="btn"
-            style={{ width: "100%", textAlign: "center", display: "block" }}
-          >
-            Continue with Google (Gmail)
-          </a>
+        <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--border)" }}>
           <button
             type="button"
             className="btn"
