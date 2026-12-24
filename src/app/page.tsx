@@ -89,18 +89,18 @@ function SkylineIllustration() {
     <svg viewBox="0 0 560 150" fill="none" className="skyline-box" aria-hidden="true">
       <defs>
         <radialGradient id="sunGlow" cx="50%" cy="55%" r="50%">
-          <stop offset="0%" stopColor="#f5b895" stopOpacity="0.6" />
-          <stop offset="100%" stopColor="#f5b895" stopOpacity="0" />
+          <stop offset="0%" stopColor="#fb923c" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="#fb923c" stopOpacity="0" />
         </radialGradient>
       </defs>
       <circle cx="280" cy="82" r="64" fill="url(#sunGlow)" />
       {/* Birds */}
-      <path d="M388 38c4-3 8-2 10 1 3-3 7-3 10 0" stroke="#d8926d" strokeWidth="1.2" strokeLinecap="round" />
-      <path d="M408 48c3-2 6-1 8 1 2-2 5-2 7 0" stroke="#d8926d" strokeWidth="1.1" strokeLinecap="round" />
+      <path d="M388 38c4-3 8-2 10 1 3-3 7-3 10 0" stroke="#ea580c" strokeWidth="1.2" strokeLinecap="round" opacity="0.7" />
+      <path d="M408 48c3-2 6-1 8 1 2-2 5-2 7 0" stroke="#ea580c" strokeWidth="1.1" strokeLinecap="round" opacity="0.7" />
       {/* Horizon curve */}
-      <path d="M30 132 Q280 112 530 132" stroke="#df9b76" strokeWidth="1.2" opacity="0.6" />
+      <path d="M30 132 Q280 112 530 132" stroke="#f97316" strokeWidth="1.2" opacity="0.55" />
       {/* Minaret & domes left */}
-      <g stroke="#d88f6a" strokeWidth="1.3" strokeLinejoin="round">
+      <g stroke="#ea580c" strokeWidth="1.3" strokeLinejoin="round" opacity="0.75">
         <path d="M108 126V92l6-8 6 8v34" />
         <path d="M111 84c0-5 6-5 6 0" />
         <rect x="138" y="102" width="46" height="22" rx="1" />
@@ -377,9 +377,9 @@ export default function GeniePage() {
     <div className="studio-shell">
       {/* Subtle corner waves & botanical line art */}
       <svg className="bg-decor" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 0 H360 C240 120 140 220 0 280 Z" fill="#f4cdb4" opacity="0.35" />
-        <path d="M1440 900 H880 C1040 780 1240 700 1440 660 Z" fill="#f2c4a6" opacity="0.4" />
-        <g stroke="#d8926d" strokeWidth="1.2" fill="none" opacity="0.45">
+        <path d="M0 0 H360 C240 120 140 220 0 280 Z" fill="#fdba74" opacity="0.38" />
+        <path d="M1440 900 H880 C1040 780 1240 700 1440 660 Z" fill="#fb923c" opacity="0.32" />
+        <g stroke="#ea580c" strokeWidth="1.2" fill="none" opacity="0.4">
           <path d="M85 885 C105 835 125 790 165 750" />
           <ellipse cx="122" cy="805" rx="18" ry="8" transform="rotate(-35 122 805)" />
           <ellipse cx="148" cy="775" rx="15" ry="7" transform="rotate(20 148 775)" />
