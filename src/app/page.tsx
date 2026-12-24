@@ -138,6 +138,7 @@ export default function GeniePage() {
   const [input, setInput] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const [editCity, setEditCity] = useState("Bengaluru");
   const [editDiet, setEditDiet] = useState<UserProfile["diet"]>("veg");
   const [editAllergens, setEditAllergens] = useState<string[]>([]);
@@ -420,13 +421,17 @@ export default function GeniePage() {
           </button>
           <button
             type="button"
-            className="nav-icon-btn"
-            title="Refresh Orders"
-            onClick={() => void refreshCartAndOrders()}
+            className={`nav-icon-btn ${cartOpen ? "active" : ""}`}
+            title="Cart & Order Tracking"
+            onClick={() => {
+              void refreshCartAndOrders();
+              setCartOpen(true);
+            }}
           >
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 2" />
+              <circle cx="9" cy="21" r="1" />
+              <circle cx="20" cy="21" r="1" />
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
             </svg>
           </button>
           <button
@@ -466,6 +471,25 @@ export default function GeniePage() {
               <span className={`mcp-dot ${isBusy ? "busy" : ""}`} />
               <span>{isBusy ? "Thinking & calling tools..." : "Connected via MCP"}</span>
             </div>
+
+            <button
+              type="button"
+              className="cart-trigger-btn"
+              onClick={() => {
+                void refreshCartAndOrders();
+                setCartOpen(true);
+              }}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="9" cy="21" r="1" />
+                <circle cx="20" cy="21" r="1" />
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+              </svg>
+              <span>Cart</span>
+              {(cart?.itemCount ?? 0) > 0 && (
+                <span className="cart-badge">{cart?.itemCount}</span>
+              )}
+            </button>
 
             <button
               type="button"
@@ -711,9 +735,22 @@ export default function GeniePage() {
               </div>
             )}
           </section>
+        </main>
+      </div>
 
-          {/* RIGHT COLUMN: LIVE CART & ORDER TRACKING */}
-          <div className="right-stack">
+      {/* Cart & Order Tracking Pop-up Drawer */}
+      {cartOpen && (
+        <div className="drawer-backdrop" onClick={() => setCartOpen(false)}>
+          <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 className="serif" style={{ margin: 0, fontSize: 22 }}>
+                Cart &amp; Orders
+              </h3>
+              <button type="button" className="btn btn-sm" onClick={() => setCartOpen(false)}>
+                Close
+              </button>
+            </div>
+
             <section className="panel">
               <div className="panel-header">
                 <h2 className="panel-title">Live Cart</h2>
@@ -822,7 +859,7 @@ export default function GeniePage() {
                         key={order.id}
                         style={{
                           paddingBottom: 12,
-                          borderBottom: "1px solid var(--border)",
+                          borderBottom: "1px solid var(--border-warm)",
                         }}
                       >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -870,8 +907,8 @@ export default function GeniePage() {
               </div>
             </section>
           </div>
-        </main>
-      </div>
+        </div>
+      )}
 
       {/* Profile & Preferences Modal */}
       {profileOpen && (
