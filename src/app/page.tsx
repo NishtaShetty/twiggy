@@ -4,7 +4,6 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isToolUIPart } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChatMessage } from "@/components/ChatMessage";
 
 interface UserProfile {
   id: string;
@@ -65,12 +64,68 @@ const ORDER_STEPS = [
   "DELIVERED",
 ] as const;
 
-const SUGGESTION_PILLS = [
-  { label: "🔥 Spicy under ₹300", text: "Order something spicy under 300 in 30 minutes" },
-  { label: "⭐ Top rated near me", text: "Show me top rated restaurants here" },
-  { label: "⚡ Fast delivery", text: "Find the fastest delivery options under 25 minutes" },
-  { label: "🍛 Popular mains", text: "Recommend a popular main course within my budget" },
+const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"];
+const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;
+const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
+
+const HERO_CHIPS = [
+  { label: "Spicy under ₹300", prompt: "Order something spicy under 300 in 30 minutes" },
+  { label: "Top rated near me", prompt: "Show me top rated restaurants here" },
+  { label: "Fast delivery", prompt: "Find something quick that arrives under 25 minutes" },
+  { label: "Popular mains", prompt: "Suggest popular main course dishes within my budget" },
 ];
+
+function getInitials(name: string | null, email: string | null): string {
+  const src = (name || email || "TG").trim();
+  const parts = src.split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0]?.[0] ?? ""}${parts[parts.length - 1]?.[0] ?? ""}`.toUpperCase();
+  }
+  return src.slice(0, 2).toUpperCase();
+}
+
+function SkylineIllustration() {
+  return (
+    <svg viewBox="0 0 560 150" fill="none" className="skyline-box" aria-hidden="true">
+      <defs>
+        <radialGradient id="sunGlow" cx="50%" cy="55%" r="50%">
+          <stop offset="0%" stopColor="#f5b895" stopOpacity="0.6" />
+          <stop offset="100%" stopColor="#f5b895" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx="280" cy="82" r="64" fill="url(#sunGlow)" />
+      {/* Birds */}
+      <path d="M388 38c4-3 8-2 10 1 3-3 7-3 10 0" stroke="#d8926d" strokeWidth="1.2" strokeLinecap="round" />
+      <path d="M408 48c3-2 6-1 8 1 2-2 5-2 7 0" stroke="#d8926d" strokeWidth="1.1" strokeLinecap="round" />
+      {/* Horizon curve */}
+      <path d="M30 132 Q280 112 530 132" stroke="#df9b76" strokeWidth="1.2" opacity="0.6" />
+      {/* Minaret & domes left */}
+      <g stroke="#d88f6a" strokeWidth="1.3" strokeLinejoin="round">
+        <path d="M108 126V92l6-8 6 8v34" />
+        <path d="M111 84c0-5 6-5 6 0" />
+        <rect x="138" y="102" width="46" height="22" rx="1" />
+        <path d="M148 102c0-10 26-10 26 0" />
+        <path d="M156 94l5-6 5 6" />
+        <path d="M188 98h50v26h-50z" />
+        <path d="M196 98c4-14 30-14 34 0" />
+        {/* India Gate center */}
+        <path d="M250 123V58h60v65" />
+        <path d="M246 58h68v-8h-68z" />
+        <path d="M254 50h52v-6h-52z" />
+        <path d="M266 123V86c0-12 28-12 28 0v37" />
+        <path d="M258 68h44" opacity="0.6" />
+        {/* Right structures & Qutub */}
+        <rect x="318" y="96" width="54" height="28" />
+        <path d="M326 96c0-13 38-13 38 0" />
+        <path d="M376 105h36v20h-36z" />
+        <path d="M430 127l5-66h8l5 66" />
+        <path d="M432 82h14M431 102h16" opacity="0.7" />
+        <circle cx="92" cy="118" r="8" />
+        <circle cx="468" cy="120" r="7" />
+      </g>
+    </svg>
+  );
+}
 
 export default function GeniePage() {
   const router = useRouter();
@@ -80,23 +135,24 @@ export default function GeniePage() {
   const [orders, setOrders] = useState<OrderView[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
   const [sessionAllergens, setSessionAllergens] = useState<string[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState<"cart" | "orders" | null>(null);
   const [input, setInput] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [editCity, setEditCity] = useState("Bengaluru");
+  const [editDiet, setEditDiet] = useState<UserProfile["diet"]>("veg");
+  const [editAllergens, setEditAllergens] = useState<string[]>([]);
+  const [editBudget, setEditBudget] = useState(500);
+  const [savingProfile, setSavingProfile] = useState(false);
+
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const convIdRef = useRef<string | undefined>(undefined);
-  const prevCartCountRef = useRef<number>(0);
   convIdRef.current = conversationId;
 
-  const refreshCartAndOrders = useCallback(async (autoOpenOnAdd = false) => {
+  const refreshCartAndOrders = useCallback(async () => {
     try {
       const [cRes, oRes] = await Promise.all([fetch("/api/cart"), fetch("/api/orders")]);
       if (cRes.ok) {
         const cJson = (await cRes.json()) as { cart: CartView };
-        const nextCount = cJson.cart?.itemCount ?? 0;
-        if (autoOpenOnAdd && nextCount > prevCartCountRef.current) {
-          setDrawerOpen("cart");
-        }
-        prevCartCountRef.current = nextCount;
         setCart(cJson.cart);
       }
       if (oRes.ok) {
@@ -104,7 +160,7 @@ export default function GeniePage() {
         setOrders(oJson.orders);
       }
     } catch {
-      // ignore transient network errors
+      // ignore transient errors
     }
   }, []);
 
@@ -118,7 +174,11 @@ export default function GeniePage() {
       if (res.ok) {
         const data = (await res.json()) as { user: UserProfile };
         setUser(data.user);
-        await refreshCartAndOrders(false);
+        setEditCity(data.user.city);
+        setEditDiet(data.user.diet);
+        setEditAllergens(data.user.allergens);
+        setEditBudget(Math.round(data.user.defaultBudgetPaise / 100));
+        await refreshCartAndOrders();
         const chatRes = await fetch("/api/chat");
         if (chatRes.ok) {
           const chatData = (await chatRes.json()) as {
@@ -161,7 +221,7 @@ export default function GeniePage() {
   const { messages, sendMessage, status, error, setMessages } = useChat({
     transport,
     onFinish: () => {
-      void refreshCartAndOrders(true);
+      void refreshCartAndOrders();
     },
   });
 
@@ -169,7 +229,6 @@ export default function GeniePage() {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, status]);
 
-  // Live SSE tracking for active orders with auto-reconnect
   const activeOrder = orders.find(
     (o) => o.status !== "DELIVERED" && o.status !== "CANCELLED"
   );
@@ -219,7 +278,6 @@ export default function GeniePage() {
     });
     if (res.ok) {
       const data = (await res.json()) as { cart: CartView };
-      prevCartCountRef.current = data.cart?.itemCount ?? 0;
       setCart(data.cart);
     }
   }
@@ -228,7 +286,6 @@ export default function GeniePage() {
     const res = await fetch("/api/cart", { method: "DELETE" });
     if (res.ok) {
       const data = (await res.json()) as { cart: CartView };
-      prevCartCountRef.current = 0;
       setCart(data.cart);
     }
   }
@@ -236,7 +293,7 @@ export default function GeniePage() {
   async function handleCancelOrder(orderId: string) {
     const res = await fetch(`/api/orders/${orderId}`, { method: "POST" });
     if (res.ok) {
-      await refreshCartAndOrders(false);
+      await refreshCartAndOrders();
     }
   }
 
@@ -251,6 +308,31 @@ export default function GeniePage() {
     if (res.ok) {
       const data = (await res.json()) as { user: UserProfile };
       setUser(data.user);
+      setEditAllergens(data.user.allergens);
+    }
+  }
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      const res = await fetch("/api/auth/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          city: editCity,
+          diet: editDiet,
+          allergens: editAllergens,
+          defaultBudgetRupees: editBudget,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { user: UserProfile };
+        setUser(data.user);
+        setProfileOpen(false);
+      }
+    } finally {
+      setSavingProfile(false);
     }
   }
 
@@ -263,345 +345,383 @@ export default function GeniePage() {
     setConversationId(undefined);
     setSessionAllergens([]);
     setMessages([]);
+    setMenuOpen(false);
   }
 
-  const isBusy = status === "streaming" || status === "submitted";
-
-  const lastMessage = messages[messages.length - 1];
-  const hasPendingPreview = useMemo(() => {
-    if (!lastMessage || lastMessage.role !== "assistant") return false;
-    return lastMessage.parts.some(
-      (p) =>
-        isToolUIPart(p) &&
-        (("toolName" in p && p.toolName === "preview_order") || p.type === "tool-preview_order") &&
-        p.state === "output-available"
-    );
-  }, [lastMessage]);
-
-  async function submitText(text: string) {
+  async function sendText(text: string) {
     const trimmed = text.trim();
-    if (!trimmed || isBusy) return;
+    if (!trimmed || status === "streaming" || status === "submitted") return;
     setInput("");
     await sendMessage({ text: trimmed });
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    await submitText(input);
-  }
-
-  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      void submitText(input);
-    }
+    await sendText(input);
   }
 
   if (!authChecked || !user) {
     return (
-      <div className="sunset-shell" style={{ alignItems: "center", justifyContent: "center", color: "#fff" }}>
+      <div className="studio-shell" style={{ alignItems: "center", justifyContent: "center" }}>
         Loading Twiggy Genie...
       </div>
     );
   }
 
   const unsavedAllergens = sessionAllergens.filter((a) => !user.allergens.includes(a));
-  const isEmpty = messages.length === 0;
-  const cartCount = cart?.itemCount ?? 0;
+  const initials = getInitials(user.name, user.email);
+  const displayName = user.name || user.email?.split("@")[0] || "Friend";
+  const isBusy = status === "streaming" || status === "submitted";
 
   return (
-    <div className="sunset-shell">
-      {/* Slim Left Icon Sidebar */}
-      <aside className="icon-sidebar" aria-label="Primary navigation">
-        <div className="sidebar-group">
-          <div className="sidebar-logo" title="Twiggy Genie">
-            T
-          </div>
+    <div className="studio-shell">
+      {/* Subtle corner waves & botanical line art */}
+      <svg className="bg-decor" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 0 H360 C240 120 140 220 0 280 Z" fill="#f4cdb4" opacity="0.35" />
+        <path d="M1440 900 H880 C1040 780 1240 700 1440 660 Z" fill="#f2c4a6" opacity="0.4" />
+        <g stroke="#d8926d" strokeWidth="1.2" fill="none" opacity="0.45">
+          <path d="M85 885 C105 835 125 790 165 750" />
+          <ellipse cx="122" cy="805" rx="18" ry="8" transform="rotate(-35 122 805)" />
+          <ellipse cx="148" cy="775" rx="15" ry="7" transform="rotate(20 148 775)" />
+          <ellipse cx="105" cy="840" rx="16" ry="7" transform="rotate(-40 105 840)" />
+        </g>
+      </svg>
 
+      {/* Slim left icon sidebar */}
+      <aside className="sidebar">
+        <div className="sidebar-group">
+          <div className="logo-mark" title="Twiggy Genie">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
+            </svg>
+          </div>
           <button
             type="button"
-            className="sidebar-icon-btn"
-            title="New Chat"
-            aria-label="New Chat"
+            className="nav-icon-btn active"
+            title="Home / Chat"
             onClick={handleNewChat}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 5v14M5 12h14" />
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
             </svg>
           </button>
-
           <button
             type="button"
-            className={`sidebar-icon-btn ${drawerOpen === "cart" ? "active" : ""}`}
-            title="Live Cart"
-            aria-label="Live Cart"
-            onClick={() => setDrawerOpen((prev) => (prev === "cart" ? null : "cart"))}
+            className="nav-icon-btn"
+            title="Refresh Orders"
+            onClick={() => void refreshCartAndOrders()}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="9" cy="21" r="1" />
-              <circle cx="20" cy="21" r="1" />
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
             </svg>
-            {cartCount > 0 && <span className="sidebar-badge">{cartCount}</span>}
           </button>
-
           <button
             type="button"
-            className={`sidebar-icon-btn ${drawerOpen === "orders" ? "active" : ""}`}
-            title="Order Tracking"
-            aria-label="Order Tracking"
-            onClick={() => setDrawerOpen((prev) => (prev === "orders" ? null : "orders"))}
+            className="nav-icon-btn"
+            title="Preferences & Diet"
+            onClick={() => setProfileOpen(true)}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="16" y1="13" x2="8" y2="13" />
-              <line x1="16" y1="17" x2="8" y2="17" />
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
             </svg>
-            {activeOrder && <span className="sidebar-dot" />}
           </button>
         </div>
 
-        <div className="sidebar-bottom">
-          <button
-            type="button"
-            className="sidebar-icon-btn bottom-btn"
-            title="Log Out"
-            aria-label="Log Out"
-            onClick={handleLogout}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
-            </svg>
-          </button>
-        </div>
+        <button
+          type="button"
+          className="nav-icon-btn"
+          title="Log Out"
+          onClick={() => void handleLogout()}
+        >
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+        </button>
       </aside>
 
-      {/* Main Workspace */}
       <div className="workspace">
-        {/* Transparent Top Header Bar */}
-        <header className="glass-topbar">
+        {/* Top bar */}
+        <header className="topbar">
           <div className="brand-title">Twiggy Genie</div>
-          <div className="glass-pills">
-            <span className="glass-pill">{user.city}</span>
-            <span className="glass-pill">diet: {user.diet}</span>
-            <span className="glass-pill">
-              allergens: {user.allergens.length > 0 ? user.allergens.join(", ") : "none"}
-            </span>
-            <span className="glass-pill">budget: ₹{user.defaultBudgetPaise / 100}</span>
-            <span className="glass-pill">
-              <span className={`dot-live ${isBusy ? "pulsing" : ""}`} />
-              {isBusy ? "Thinking…" : "Connected via MCP"}
-            </span>
-          </div>
-        </header>
 
-        {/* Main Chat Stage */}
-        <main className={`chat-stage ${isEmpty ? "is-empty" : ""}`}>
-          {unsavedAllergens.length > 0 && (
-            <div className="session-banner">
-              <span>
-                Session allergy active: <strong>{unsavedAllergens.join(", ")}</strong>
-              </span>
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
-                onClick={handleSaveSessionAllergens}
-              >
-                Save to profile
-              </button>
+          <div className="topbar-right">
+            <div className="mcp-pill">
+              <span className={`mcp-dot ${isBusy ? "busy" : ""}`} />
+              <span>{isBusy ? "Thinking & calling tools..." : "Connected via MCP"}</span>
             </div>
-          )}
 
-          {isEmpty ? (
-            <div className="hero-header">
-              <h1 className="hero-title">What are you craving in {user.city}?</h1>
-              <p className="hero-subtitle">
-                Hi {user.name || "there"} — your {user.diet} diet
-                {user.allergens.length > 0
-                  ? ` and allergen filters (${user.allergens.join(", ")})`
-                  : ""}{" "}
-                is enforced automatically on every dish.
-              </p>
-            </div>
-          ) : (
-            <div className="chat-stream">
-              {messages.map((m) => (
-                <ChatMessage key={m.id} message={m} />
-              ))}
+            <button
+              type="button"
+              className="avatar-trigger"
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              <span className="avatar-circle">{initials}</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
 
-              {isBusy && (
-                <div className="msg-row msg-row-assistant">
-                  <div className="avatar avatar-genie" aria-hidden="true">
-                    G
-                  </div>
-                  <div className="msg-bubble msg-assistant">
-                    <div className="typing-dots" aria-label="Genie is typing">
-                      <span />
-                      <span />
-                      <span />
+            {menuOpen && (
+              <div className="avatar-menu">
+                <div className="avatar-menu-head">
+                  <span className="avatar-circle">{initials}</span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {displayName}
+                    </div>
+                    <div style={{ fontSize: 11, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {user.email || `${user.city} · ${user.diet}`}
                     </div>
                   </div>
                 </div>
-              )}
-
-              {error && <div className="error-box">{error.message}</div>}
-              <div ref={chatEndRef} />
-            </div>
-          )}
-
-          {/* Floating Glassmorphic Input Box + Single Suggestion Row */}
-          <div className="composer-wrap">
-            {hasPendingPreview && (
-              <div className="suggestion-row">
                 <button
                   type="button"
-                  className="suggestion-pill confirm-pill"
-                  disabled={isBusy}
-                  onClick={() => void submitText("Yes, place my order")}
+                  className="menu-item active"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setProfileOpen(true);
+                  }}
                 >
-                  ✓ Yes, place order
+                  Profile &amp; Diet ({user.diet})
                 </button>
-              </div>
-            )}
-
-            <form
-              className={`glass-prompt-box ${isEmpty ? "" : "docked"}`}
-              onSubmit={onSubmit}
-            >
-              <textarea
-                className="glass-textarea"
-                rows={isEmpty ? 3 : 2}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Ask Genie for food, edits, or say yes to confirm..."
-              />
-              <div className="prompt-toolbar">
-                <div className="prompt-tools-left">
-                  <button
-                    type="button"
-                    className="prompt-util-btn"
-                    title="New Chat"
-                    aria-label="New Chat"
-                    onClick={handleNewChat}
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 5v14M5 12h14" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    className="prompt-util-btn"
-                    title="Open Cart & Preferences"
-                    aria-label="Open Cart & Preferences"
-                    onClick={() => setDrawerOpen("cart")}
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="4" y1="21" x2="4" y2="14" />
-                      <line x1="4" y1="10" x2="4" y2="3" />
-                      <line x1="12" y1="21" x2="12" y2="12" />
-                      <line x1="12" y1="8" x2="12" y2="3" />
-                      <line x1="20" y1="21" x2="20" y2="16" />
-                      <line x1="20" y1="12" x2="20" y2="3" />
-                      <line x1="1" y1="14" x2="7" y2="14" />
-                      <line x1="9" y1="8" x2="15" y2="8" />
-                      <line x1="17" y1="16" x2="23" y2="16" />
-                    </svg>
-                  </button>
-                </div>
-
+                <button type="button" className="menu-item" onClick={handleNewChat}>
+                  New Chat
+                </button>
                 <button
-                  type="submit"
-                  className="send-square-btn"
-                  aria-label="Send message"
-                  disabled={!input.trim() || isBusy}
+                  type="button"
+                  className="menu-item"
+                  onClick={() => void handleLogout()}
                 >
-                  {isBusy ? "…" : "↑"}
+                  Log Out
                 </button>
-              </div>
-            </form>
-
-            {isEmpty && (
-              <div className="suggestion-row">
-                {SUGGESTION_PILLS.map((s) => (
-                  <button
-                    key={s.label}
-                    type="button"
-                    className="suggestion-pill"
-                    disabled={isBusy}
-                    onClick={() => void submitText(s.text)}
-                  >
-                    {s.label}
-                  </button>
-                ))}
               </div>
             )}
           </div>
-        </main>
+        </header>
 
-        <footer className="sunset-footer">
-          Twiggy Genie can make mistakes. Check allergen &amp; order details.
-        </footer>
-      </div>
-
-      {/* Slide-Out Drawer for Live Cart & Order Tracking */}
-      {drawerOpen && (
-        <div
-          className="drawer-backdrop"
-          onClick={() => setDrawerOpen(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
-            <div className="drawer-header">
-              <div className="drawer-tabs">
+        {/* Two-column workspace */}
+        <main className="main-grid">
+          {/* LEFT COLUMN: HERO OR STREAMING CHAT */}
+          <section className="chat-column">
+            {unsavedAllergens.length > 0 && (
+              <div className="banner" style={{ borderRadius: 14, marginBottom: 12 }}>
+                <span>
+                  Session allergy active: <strong>{unsavedAllergens.join(", ")}</strong>
+                </span>
                 <button
                   type="button"
-                  className={`drawer-tab ${drawerOpen === "cart" ? "active" : ""}`}
-                  onClick={() => setDrawerOpen("cart")}
+                  className="btn btn-sm btn-primary"
+                  onClick={handleSaveSessionAllergens}
                 >
-                  Live Cart {cartCount > 0 ? `(${cartCount})` : ""}
-                </button>
-                <button
-                  type="button"
-                  className={`drawer-tab ${drawerOpen === "orders" ? "active" : ""}`}
-                  onClick={() => setDrawerOpen("orders")}
-                >
-                  Orders {orders.length > 0 ? `(${orders.length})` : ""}
+                  Save to profile
                 </button>
               </div>
-              <button
-                type="button"
-                className="btn btn-sm"
-                aria-label="Close drawer"
-                onClick={() => setDrawerOpen(null)}
-              >
-                ✕
-              </button>
-            </div>
+            )}
 
-            {drawerOpen === "cart" ? (
-              <div className="drawer-body">
+            {messages.length === 0 ? (
+              <div className="hero-wrap">
+                <SkylineIllustration />
+                <h1 className="hero-title">
+                  What are you craving in <span>{user.city}</span>?
+                </h1>
+                <p className="hero-sub">
+                  Hi {displayName} — diet: <strong>{user.diet}</strong>
+                  {user.allergens.length > 0 ? ` · avoiding ${user.allergens.join(", ")}` : ""}
+                  {` · budget ₹${user.defaultBudgetPaise / 100}`}
+                </p>
+                <div className="sparkle-divider">✦</div>
+
+                <form className="prompt-card" onSubmit={onSubmit}>
+                  <textarea
+                    className="prompt-textarea"
+                    rows={2}
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        void sendText(input);
+                      }
+                    }}
+                    placeholder="Ask Genie for food, edits, or say yes to confirm..."
+                  />
+                  <div className="prompt-actions">
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button
+                        type="button"
+                        className="icon-circle-btn"
+                        title="New Chat"
+                        onClick={handleNewChat}
+                      >
+                        +
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-circle-btn"
+                        title="Diet, Allergens & City"
+                        onClick={() => setProfileOpen(true)}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <line x1="4" y1="21" x2="4" y2="14" />
+                          <line x1="4" y1="10" x2="4" y2="3" />
+                          <line x1="12" y1="21" x2="12" y2="12" />
+                          <line x1="12" y1="8" x2="12" y2="3" />
+                          <line x1="20" y1="21" x2="20" y2="16" />
+                          <line x1="20" y1="12" x2="20" y2="3" />
+                        </svg>
+                      </button>
+                    </div>
+                    <button
+                      type="submit"
+                      className="send-circle-btn"
+                      disabled={!input.trim() || isBusy}
+                      aria-label="Send"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <line x1="22" y1="2" x2="11" y2="13" />
+                        <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                      </svg>
+                    </button>
+                  </div>
+                </form>
+
+                <div className="chips-row">
+                  {HERO_CHIPS.map((c) => (
+                    <button
+                      key={c.label}
+                      type="button"
+                      className="chip"
+                      onClick={() => void sendText(c.prompt)}
+                    >
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="chat-stream-panel">
+                <div className="panel-header">
+                  <h2 className="panel-title">Chat with Genie ({user.city})</h2>
+                  <button type="button" className="btn btn-sm" onClick={handleNewChat}>
+                    New Chat
+                  </button>
+                </div>
+
+                <div className="chat-messages">
+                  {messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`msg ${m.role === "user" ? "msg-user" : "msg-assistant"}`}
+                    >
+                      {m.parts.map((part, idx) => {
+                        if (part.type === "text") {
+                          return <div key={idx}>{part.text}</div>;
+                        }
+                        if (isToolUIPart(part)) {
+                          const toolName =
+                            "toolName" in part && typeof part.toolName === "string"
+                              ? part.toolName
+                              : part.type.replace(/^tool-/, "");
+                          const isErr = part.state === "output-error";
+                          return (
+                            <details key={idx} className="tool-trace">
+                              <summary>
+                                <span className={`pill ${isErr ? "pill-danger" : "pill-accent"}`}>
+                                  {toolName}
+                                </span>
+                                <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>
+                                  {part.state}
+                                </span>
+                              </summary>
+                              <pre>
+                                {JSON.stringify(
+                                  {
+                                    input: part.input,
+                                    output: "output" in part ? part.output : undefined,
+                                    error: "errorText" in part ? part.errorText : undefined,
+                                  },
+                                  null,
+                                  2
+                                )}
+                              </pre>
+                            </details>
+                          );
+                        }
+                        return null;
+                      })}
+                    </div>
+                  ))}
+                  {error && <div className="error-box">{error.message}</div>}
+                  <div ref={chatEndRef} />
+                </div>
+
+                <form
+                  onSubmit={onSubmit}
+                  style={{
+                    padding: "12px 16px",
+                    borderTop: "1px solid var(--border)",
+                    display: "flex",
+                    gap: 10,
+                    background: "rgba(255,250,246,0.9)",
+                  }}
+                >
+                  <input
+                    style={{
+                      flex: 1,
+                      padding: "10px 14px",
+                      borderRadius: 12,
+                      border: "1px solid var(--border)",
+                      fontSize: 14,
+                      background: "#fff",
+                    }}
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    placeholder="Ask Genie for food, edits, or say yes to confirm..."
+                  />
+                  <button
+                    type="submit"
+                    className="send-circle-btn"
+                    disabled={!input.trim() || isBusy}
+                    aria-label="Send"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <line x1="22" y1="2" x2="11" y2="13" />
+                      <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                    </svg>
+                  </button>
+                </form>
+              </div>
+            )}
+          </section>
+
+          {/* RIGHT COLUMN: LIVE CART & ORDER TRACKING */}
+          <div className="right-stack">
+            <section className="panel">
+              <div className="panel-header">
+                <h2 className="panel-title">Live Cart</h2>
+                {cart && cart.items.length > 0 && (
+                  <button type="button" className="btn btn-sm" onClick={handleClearCart}>
+                    Clear
+                  </button>
+                )}
+              </div>
+              <div className="cart-body">
                 {!cart || cart.items.length === 0 ? (
-                  <div style={{ fontSize: 13.5, color: "var(--text-muted)" }}>
-                    Your cart is empty. Ask Genie to search restaurants or add dishes!
+                  <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
+                    Your cart is empty. Ask Genie to add dishes!
                   </div>
                 ) : (
                   <>
                     {cart.restaurant && (
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                         <strong>{cart.restaurant.name}</strong>
-                        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                          <span className="pill">
-                            {cart.restaurant.isOpenNow ? "Open" : "Closed"}
-                          </span>
-                          <button type="button" className="btn btn-sm" onClick={handleClearCart}>
-                            Clear
-                          </button>
-                        </div>
+                        <span className="pill">
+                          {cart.restaurant.isOpenNow ? "Open" : "Closed"}
+                        </span>
                       </div>
                     )}
 
@@ -654,42 +774,32 @@ export default function GeniePage() {
 
                     {cart.requiresHighValueConfirmation && (
                       <div className="pill pill-danger" style={{ textAlign: "center" }}>
-                        Total exceeds ₹2,000 — requires second confirmation to place
+                        Total exceeds ₹2,000 — requires second confirmation
                       </div>
                     )}
-
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={isBusy}
-                      onClick={() => {
-                        setDrawerOpen(null);
-                        void submitText("Preview my order");
-                      }}
-                    >
-                      Preview Order in Chat
-                    </button>
                   </>
                 )}
               </div>
-            ) : (
-              <div className="drawer-body">
-                <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => void refreshCartAndOrders(false)}
-                  >
-                    Refresh
-                  </button>
-                </div>
+            </section>
 
+            <section className="panel">
+              <div className="panel-header">
+                <h2 className="panel-title">Order Tracking</h2>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => void refreshCartAndOrders()}
+                >
+                  Refresh
+                </button>
+              </div>
+              <div className="cart-body">
                 {orders.length === 0 ? (
-                  <div style={{ fontSize: 13.5, color: "var(--text-muted)" }}>
+                  <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
                     No orders yet.
                   </div>
                 ) : (
-                  orders.slice(0, 5).map((order) => {
+                  orders.slice(0, 3).map((order) => {
                     const stepIdx = ORDER_STEPS.indexOf(
                       order.status as (typeof ORDER_STEPS)[number]
                     );
@@ -697,7 +807,7 @@ export default function GeniePage() {
                       <div
                         key={order.id}
                         style={{
-                          paddingBottom: 14,
+                          paddingBottom: 12,
                           borderBottom: "1px solid var(--border)",
                         }}
                       >
@@ -744,8 +854,93 @@ export default function GeniePage() {
                   })
                 )}
               </div>
-            )}
+            </section>
           </div>
+        </main>
+      </div>
+
+      {/* Profile & Preferences Modal */}
+      {profileOpen && (
+        <div className="modal-backdrop" onClick={() => setProfileOpen(false)}>
+          <form
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveProfile}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+              <h3 className="serif" style={{ margin: 0, fontSize: 22 }}>
+                Preferences
+              </h3>
+              <button type="button" className="btn btn-sm" onClick={() => setProfileOpen(false)}>
+                Close
+              </button>
+            </div>
+
+            <div className="field">
+              <label>City</label>
+              <select value={editCity} onChange={(e) => setEditCity(e.target.value)}>
+                {CITIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label>Diet</label>
+              <select
+                value={editDiet}
+                onChange={(e) => setEditDiet(e.target.value as UserProfile["diet"])}
+              >
+                {DIETS.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label>Allergens</label>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {ALLERGENS.map((a) => (
+                  <button
+                    type="button"
+                    key={a}
+                    className={`pill ${editAllergens.includes(a) ? "pill-danger" : ""}`}
+                    onClick={() =>
+                      setEditAllergens((prev) =>
+                        prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]
+                      )
+                    }
+                  >
+                    {a}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="field">
+              <label>Default Budget (₹)</label>
+              <input
+                type="number"
+                min={50}
+                max={100000}
+                value={editBudget}
+                onChange={(e) => setEditBudget(Number(e.target.value))}
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="btn btn-primary"
+              style={{ width: "100%", marginTop: 6 }}
+              disabled={savingProfile}
+            >
+              {savingProfile ? "Saving..." : "Save Preferences"}
+            </button>
+          </form>
         </div>
       )}
     </div>

@@ -100,15 +100,18 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="app-shell">
+    <div className="studio-shell" style={{ flexDirection: "column" }}>
       <header className="topbar">
-        <div className="brand">
-          <span className="brand-dot" />
-          Twiggy Genie
-        </div>
+        <div className="brand-title">✦ Twiggy Genie</div>
       </header>
 
       <div className="auth-card">
+        <h1 className="serif" style={{ margin: "0 0 6px", fontSize: 28, textAlign: "center" }}>
+          Welcome back
+        </h1>
+        <p style={{ margin: "0 0 18px", fontSize: 13, color: "var(--text-muted)", textAlign: "center" }}>
+          Your warm food-ordering companion over MCP
+        </p>
         <div style={{ display: "flex", gap: 8, marginBottom: 18 }}>
           <button
             type="button"
