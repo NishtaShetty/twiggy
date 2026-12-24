@@ -519,35 +519,109 @@ export default function GeniePage() {
             {menuOpen && (
               <div className="avatar-menu">
                 <div className="avatar-menu-head">
-                  <span className="avatar-circle">{initials}</span>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis" }}>
+                  <span className="avatar-circle" style={{ width: 38, height: 38, fontSize: 13 }}>
+                    {initials}
+                  </span>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis" }}>
                       {displayName}
                     </div>
-                    <div style={{ fontSize: 11, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    <div style={{ fontSize: 11.5, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis" }}>
                       {user.email || `${user.city} · ${user.diet}`}
+                    </div>
+                    <div style={{ display: "flex", gap: 6, marginTop: 5 }}>
+                      <span className="pill" style={{ fontSize: 10.5, padding: "2px 7px" }}>{user.city}</span>
+                      <span className="pill pill-accent" style={{ fontSize: 10.5, padding: "2px 7px" }}>{user.diet}</span>
                     </div>
                   </div>
                 </div>
+
                 <button
                   type="button"
                   className="menu-item active"
                   onClick={() => {
                     setMenuOpen(false);
+                    setProfileTab("profile");
                     setProfileOpen(true);
                   }}
                 >
-                  Profile &amp; Diet ({user.diet})
+                  <span className="menu-item-left">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                    Profile &amp; Preferences
+                  </span>
                 </button>
-                <button type="button" className="menu-item" onClick={handleNewChat}>
-                  New Chat
-                </button>
+
                 <button
                   type="button"
                   className="menu-item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setProfileTab("diet");
+                    setProfileOpen(true);
+                  }}
+                >
+                  <span className="menu-item-left">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    </svg>
+                    Diet &amp; Allergies
+                  </span>
+                  {user.allergens.length > 0 && (
+                    <span className="pill pill-danger" style={{ fontSize: 10.5, padding: "1px 6px" }}>
+                      {user.allergens.length}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  className="menu-item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void refreshCartAndOrders();
+                    setCartOpen(true);
+                  }}
+                >
+                  <span className="menu-item-left">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="9" cy="21" r="1" />
+                      <circle cx="20" cy="21" r="1" />
+                      <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                    </svg>
+                    Cart &amp; Orders
+                  </span>
+                  {(cart?.itemCount ?? 0) > 0 && (
+                    <span className="cart-badge">{cart?.itemCount}</span>
+                  )}
+                </button>
+
+                <button type="button" className="menu-item" onClick={handleNewChat}>
+                  <span className="menu-item-left">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                    </svg>
+                    New Chat
+                  </span>
+                </button>
+
+                <div className="menu-divider" />
+
+                <button
+                  type="button"
+                  className="menu-item danger"
                   onClick={() => void handleLogout()}
                 >
-                  Log Out
+                  <span className="menu-item-left">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <polyline points="16 17 21 12 16 7" />
+                      <line x1="21" y1="12" x2="9" y2="12" />
+                    </svg>
+                    Log Out
+                  </span>
                 </button>
               </div>
             )}

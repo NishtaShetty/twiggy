@@ -199,13 +199,15 @@ button {
 
 .avatar-menu {
   position: absolute;
-  top: 48px;
+  top: 50px;
   right: 0;
-  width: 248px;
-  background: var(--surface-solid);
-  border: 1px solid var(--border);
+  width: 276px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(248, 250, 252, 0.84));
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
   border-radius: 18px;
-  box-shadow: var(--shadow-card);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(226, 232, 240, 0.7);
   padding: 12px;
   z-index: 30;
 }
@@ -213,25 +215,33 @@ button {
 .avatar-menu-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   padding: 6px 6px 12px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border-warm);
+  margin-bottom: 8px;
 }
 
 .menu-item {
   width: 100%;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  padding: 9px 10px;
-  border-radius: 10px;
+  padding: 9px 11px;
+  border-radius: 11px;
   border: none;
   background: transparent;
   color: var(--text);
   font-size: 13px;
   font-weight: 500;
   text-align: left;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.menu-item-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .menu-item:hover {
@@ -241,6 +251,18 @@ button {
 .menu-item.active {
   background: var(--accent-soft);
   color: var(--accent-hover);
+  font-weight: 600;
+}
+
+.menu-divider {
+  height: 1px;
+  background: var(--border-warm);
+  margin: 6px 4px;
+}
+
+.menu-item.danger:hover {
+  background: var(--red-soft);
+  color: var(--red);
 }
 
 .main-grid {
