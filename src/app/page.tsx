@@ -139,11 +139,14 @@ export default function GeniePage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editAddress, setEditAddress] = useState("");
   const [editCity, setEditCity] = useState("Bengaluru");
   const [editDiet, setEditDiet] = useState<UserProfile["diet"]>("veg");
   const [editAllergens, setEditAllergens] = useState<string[]>([]);
   const [editBudget, setEditBudget] = useState(500);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const convIdRef = useRef<string | undefined>(undefined);
@@ -175,6 +178,8 @@ export default function GeniePage() {
       if (res.ok) {
         const data = (await res.json()) as { user: UserProfile };
         setUser(data.user);
+        setEditName(data.user.name ?? "");
+        setEditAddress(data.user.address);
         setEditCity(data.user.city);
         setEditDiet(data.user.diet);
         setEditAllergens(data.user.allergens);
@@ -316,22 +321,27 @@ export default function GeniePage() {
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
     setSavingProfile(true);
+    setProfileError(null);
     try {
       const res = await fetch("/api/auth/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          name: editName.trim() || undefined,
+          address: editAddress.trim() || undefined,
           city: editCity,
           diet: editDiet,
           allergens: editAllergens,
           defaultBudgetRupees: editBudget,
         }),
       });
-      if (res.ok) {
-        const data = (await res.json()) as { user: UserProfile };
-        setUser(data.user);
-        setProfileOpen(false);
+      const data = (await res.json()) as { user?: UserProfile; error?: { message?: string } };
+      if (!res.ok || !data.user) {
+        setProfileError(data.error?.message ?? "Failed to update profile.");
+        return;
       }
+      setUser(data.user);
+      setProfileOpen(false);
     } finally {
       setSavingProfile(false);
     }
@@ -893,38 +903,73 @@ export default function GeniePage() {
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleSaveProfile}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <h3 className="serif" style={{ margin: 0, fontSize: 22 }}>
-                Preferences
-              </h3>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <span className="avatar-circle" style={{ width: 42, height: 42, fontSize: 15 }}>
+                  {initials}
+                </span>
+                <div>
+                  <h3 className="serif" style={{ margin: 0, fontSize: 22 }}>
+                    Profile &amp; Preferences
+                  </h3>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                    {user.email || "Demo session"}
+                  </div>
+                </div>
+              </div>
               <button type="button" className="btn btn-sm" onClick={() => setProfileOpen(false)}>
                 Close
               </button>
             </div>
 
+            {profileError && <div className="error-box">{profileError}</div>}
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <div className="field">
+                <label>Name</label>
+                <input
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder="Your name"
+                />
+              </div>
+
+              <div className="field">
+                <label>City</label>
+                <select value={editCity} onChange={(e) => setEditCity(e.target.value)}>
+                  {CITIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
             <div className="field">
-              <label>City</label>
-              <select value={editCity} onChange={(e) => setEditCity(e.target.value)}>
-                {CITIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+              <label>Delivery Address</label>
+              <input
+                required
+                value={editAddress}
+                onChange={(e) => setEditAddress(e.target.value)}
+                placeholder="Street, Area, City"
+              />
             </div>
 
             <div className="field">
               <label>Diet</label>
-              <select
-                value={editDiet}
-                onChange={(e) => setEditDiet(e.target.value as UserProfile["diet"])}
-              >
+              <div className="diet-grid">
                 {DIETS.map((d) => (
-                  <option key={d} value={d}>
+                  <button
+                    type="button"
+                    key={d}
+                    className={`diet-pill ${editDiet === d ? "active" : ""}`}
+                    onClick={() => setEditDiet(d)}
+                  >
                     {d}
-                  </option>
+                  </button>
                 ))}
-              </select>
+              </div>
             </div>
 
             <div className="field">
@@ -961,10 +1006,10 @@ export default function GeniePage() {
             <button
               type="submit"
               className="btn btn-primary"
-              style={{ width: "100%", marginTop: 6 }}
+              style={{ width: "100%", marginTop: 6, padding: "10px 14px" }}
               disabled={savingProfile}
             >
-              {savingProfile ? "Saving..." : "Save Preferences"}
+              {savingProfile ? "Saving..." : "Save Profile"}
             </button>
           </form>
         </div>
