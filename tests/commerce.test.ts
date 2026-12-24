@@ -543,4 +543,41 @@ describe("order flow guardrails and race conditions", () => {
     const cancelled = await cancelOrder(testUser, o1.id, () => openTime);
     expect(cancelled.status).toBe("CANCELLED");
   });
+
+  it("isolates carts, confirmation IDs, and orders between User A and User B", async () => {
+    const { addToCart, viewCart } = await import("@/core/cart");
+    const { previewOrder, placeOrder, trackOrder, cancelOrder } = await import("@/core/orders");
+
+    const userB: AuthenticatedUser = {
+      ...testUser,
+      id: "user-2",
+      email: "userb@example.com",
+      allergens: [],
+    };
+
+    await addToCart(testUser, { dishId: "D0001", quantity: 1 }, () => openTime);
+    const previewA = await previewOrder(testUser, {}, () => openTime);
+
+    // User B has an empty cart
+    const cartB = await viewCart(userB, () => openTime);
+    expect(cartB.items).toHaveLength(0);
+
+    // User B cannot place User A's confirmationId
+    await expect(
+      placeOrder(userB, { confirmationId: previewA.confirmationId }, () => openTime)
+    ).rejects.toMatchObject({ code: "PREVIEW_NOT_FOUND" });
+
+    // User A places order, User B cannot track or cancel it
+    const orderA = await placeOrder(
+      testUser,
+      { confirmationId: previewA.confirmationId },
+      () => openTime
+    );
+    await expect(trackOrder(userB, orderA.id, () => openTime)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(cancelOrder(userB, orderA.id, () => openTime)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
 });
