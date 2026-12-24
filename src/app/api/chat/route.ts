@@ -1,8 +1,15 @@
-import { convertToModelMessages, stepCountIs, streamText, type UIMessage } from "ai";
+import {
+  convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  stepCountIs,
+  streamText,
+  type UIMessage,
+} from "ai";
 import { and, desc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { extractSessionConstraints } from "@/agent/consent";
-import { buildGenieSystemPrompt, createGenieMcpToolset, getGroqModel } from "@/agent/genie";
+import { buildGenieSystemPrompt, createGenieMcpToolset, getGroqModelChain } from "@/agent/genie";
 import type { AuthenticatedUser } from "@/core/auth";
 import { requireRequestUser } from "@/core/http-auth";
 import { handleApiError } from "@/core/http-commerce";
@@ -174,43 +181,86 @@ export async function POST(req: NextRequest) {
     });
 
     const modelMessages = await convertToModelMessages(trimUiMessagesForContext(uiMessages));
-    const result = streamText({
-      model: getGroqModel(),
-      system: buildGenieSystemPrompt(effectiveUser),
-      messages: modelMessages,
-      tools,
-      maxOutputTokens: 1024,
-      stopWhen: stepCountIs(5),
-      onFinish: async ({ text, steps }) => {
+    const modelChain = getGroqModelChain();
+
+    const isRateLimit = (err: unknown): boolean => {
+      const s = err instanceof Error ? err.message : String(err);
+      const code = (err as { statusCode?: number })?.statusCode;
+      return code === 429 || /rate limit|rate_limit_exceeded|429/i.test(s);
+    };
+
+    const stream = createUIMessageStream({
+      execute: async ({ writer }) => {
         try {
-          const toolSummaries: Array<Record<string, unknown>> = [];
-          for (const step of steps) {
-            for (const tr of step.toolResults) {
-              const output = tr.output as Record<string, unknown> | undefined;
-              toolSummaries.push({
-                toolName: tr.toolName,
-                confirmationId:
-                  output && typeof output === "object" && "confirmationId" in output
-                    ? output.confirmationId
-                    : undefined,
-                orderId:
-                  output && typeof output === "object" && "id" in output ? output.id : undefined,
+          let lastErr: unknown;
+          for (const entry of modelChain) {
+            let emitted = false;
+            try {
+              const result = streamText({
+                model: entry.model,
+                system: buildGenieSystemPrompt(effectiveUser),
+                messages: modelMessages,
+                tools,
+                maxOutputTokens: 1024,
+                maxRetries: 1,
+                stopWhen: stepCountIs(5),
+                onFinish: async ({ text, steps }) => {
+                  const toolSummaries: Array<Record<string, unknown>> = [];
+                  for (const step of steps) {
+                    for (const tr of step.toolResults) {
+                      const output = tr.output as Record<string, unknown> | undefined;
+                      toolSummaries.push({
+                        toolName: tr.toolName,
+                        confirmationId:
+                          output && typeof output === "object" && "confirmationId" in output
+                            ? output.confirmationId
+                            : undefined,
+                        orderId:
+                          output && typeof output === "object" && "id" in output
+                            ? output.id
+                            : undefined,
+                      });
+                    }
+                  }
+                  await db.insert(messagesTable).values({
+                    conversationId: conv.id,
+                    role: "assistant",
+                    content: text,
+                    toolCalls: toolSummaries,
+                  });
+                },
               });
+
+              const uiStream = result.toUIMessageStream();
+              const reader = uiStream.getReader();
+              while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (value.type === "error") {
+                  throw new Error(value.errorText);
+                }
+                emitted = true;
+                writer.write(value);
+              }
+              return;
+            } catch (err) {
+              lastErr = err;
+              if (!emitted && isRateLimit(err)) {
+                console.warn(`Groq rate limit on ${entry.id}, falling back to next model...`);
+                continue;
+              }
+              throw err;
             }
           }
-          await db.insert(messagesTable).values({
-            conversationId: conv.id,
-            role: "assistant",
-            content: text,
-            toolCalls: toolSummaries,
-          });
+          throw lastErr ?? new Error("All Groq models rate-limited.");
         } finally {
           await close();
         }
       },
     });
 
-    return result.toUIMessageStreamResponse({
+    return createUIMessageStreamResponse({
+      stream,
       headers: {
         "X-Conversation-Id": conv.id,
         "X-Session-Allergens": JSON.stringify(mergedSessionAllergens),

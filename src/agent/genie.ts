@@ -7,14 +7,26 @@ import type { AuthenticatedUser } from "@/core/auth";
 import { createTwiggyMcpServer } from "@/mcp/server";
 import { checkGenieConsentGate } from "./consent";
 
-export function getGroqModel() {
+export function getGroqModelChain() {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
     throw new Error("GROQ_API_KEY is not set in environment.");
   }
   const groq = createGroq({ apiKey });
-  const modelId = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
-  return groq(modelId);
+  const primary = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+  const ids = Array.from(
+    new Set([
+      primary,
+      "llama-3.3-70b-versatile",
+      "meta-llama/llama-4-scout-17b-16e-instruct",
+      "llama-3.1-8b-instant",
+    ])
+  );
+  return ids.map((id) => ({ id, model: groq(id) }));
+}
+
+export function getGroqModel() {
+  return getGroqModelChain()[0]!.model;
 }
 
 export function buildGenieSystemPrompt(user: AuthenticatedUser): string {
