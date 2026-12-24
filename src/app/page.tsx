@@ -586,32 +586,7 @@ export default function GeniePage() {
                     }}
                     placeholder="Ask Genie for food, edits, or say yes to confirm..."
                   />
-                  <div className="prompt-actions">
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <button
-                        type="button"
-                        className="icon-circle-btn"
-                        title="New Chat"
-                        onClick={handleNewChat}
-                      >
-                        +
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-circle-btn"
-                        title="Diet, Allergens & City"
-                        onClick={() => setProfileOpen(true)}
-                      >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <line x1="4" y1="21" x2="4" y2="14" />
-                          <line x1="4" y1="10" x2="4" y2="3" />
-                          <line x1="12" y1="21" x2="12" y2="12" />
-                          <line x1="12" y1="8" x2="12" y2="3" />
-                          <line x1="20" y1="21" x2="20" y2="16" />
-                          <line x1="20" y1="12" x2="20" y2="3" />
-                        </svg>
-                      </button>
-                    </div>
+                  <div className="prompt-actions" style={{ justifyContent: "flex-end" }}>
                     <button
                       type="submit"
                       className="send-circle-btn"
