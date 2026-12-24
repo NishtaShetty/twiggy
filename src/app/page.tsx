@@ -375,10 +375,23 @@ export default function GeniePage() {
 
   return (
     <div className="studio-shell">
-      {/* Subtle corner waves & botanical line art */}
+      {/* Subtle corner waves, ambient glass glow orbs & botanical line art */}
       <svg className="bg-decor" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 0 H360 C240 120 140 220 0 280 Z" fill="#fdba74" opacity="0.38" />
-        <path d="M1440 900 H880 C1040 780 1240 700 1440 660 Z" fill="#fb923c" opacity="0.32" />
+        <defs>
+          <radialGradient id="orbOrange1" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#fb923c" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#fb923c" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="orbOrange2" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#f97316" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#f97316" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <circle cx="420" cy="480" r="260" fill="url(#orbOrange1)" />
+        <circle cx="1140" cy="260" r="240" fill="url(#orbOrange2)" />
+        <path d="M0 0 H420 C310 90 190 145 0 210 Z" fill="#fdba74" opacity="0.34" />
+        <path d="M0 0 H290 C210 70 120 110 0 150 Z" fill="#fb923c" opacity="0.18" />
+        <path d="M1440 900 H820 C1020 775 1230 695 1440 650 Z" fill="#fb923c" opacity="0.28" />
         <g stroke="#ea580c" strokeWidth="1.2" fill="none" opacity="0.4">
           <path d="M85 885 C105 835 125 790 165 750" />
           <ellipse cx="122" cy="805" rx="18" ry="8" transform="rotate(-35 122 805)" />
@@ -663,20 +676,21 @@ export default function GeniePage() {
                   onSubmit={onSubmit}
                   style={{
                     padding: "12px 16px",
-                    borderTop: "1px solid var(--border)",
+                    borderTop: "1px solid var(--border-warm)",
                     display: "flex",
                     gap: 10,
-                    background: "rgba(255,250,246,0.9)",
+                    background: "rgba(255, 250, 244, 0.45)",
+                    backdropFilter: "blur(12px)",
                   }}
                 >
                   <input
                     style={{
                       flex: 1,
                       padding: "10px 14px",
-                      borderRadius: 12,
-                      border: "1px solid var(--border)",
+                      borderRadius: 14,
+                      border: "1px solid rgba(255, 255, 255, 0.78)",
                       fontSize: 14,
-                      background: "#fff",
+                      background: "rgba(255, 255, 255, 0.72)",
                     }}
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
