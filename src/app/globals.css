@@ -1,4 +1,6 @@
 :root {
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --bg-top: #f8fafc;
   --bg-bottom: #e9eff6;
   --surface: rgba(255, 255, 255, 0.78);
