@@ -432,21 +432,6 @@ export default function GeniePage() {
           </button>
           <button
             type="button"
-            className={`nav-icon-btn ${cartOpen ? "active" : ""}`}
-            title="Cart & Order Tracking"
-            onClick={() => {
-              void refreshCartAndOrders();
-              setCartOpen(true);
-            }}
-          >
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="9" cy="21" r="1" />
-              <circle cx="20" cy="21" r="1" />
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-            </svg>
-          </button>
-          <button
-            type="button"
             className={`nav-icon-btn ${profileOpen ? "active" : ""}`}
             title="Profile & Preferences"
             onClick={() => {
@@ -460,19 +445,6 @@ export default function GeniePage() {
             </svg>
           </button>
         </div>
-
-        <button
-          type="button"
-          className="nav-icon-btn"
-          title="Log Out"
-          onClick={() => void handleLogout()}
-        >
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" y1="12" x2="9" y2="12" />
-          </svg>
-        </button>
       </aside>
 
       <div className="workspace">
@@ -573,28 +545,6 @@ export default function GeniePage() {
                     <span className="pill pill-danger" style={{ fontSize: 10.5, padding: "1px 6px" }}>
                       {user.allergens.length}
                     </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  className="menu-item"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    void refreshCartAndOrders();
-                    setCartOpen(true);
-                  }}
-                >
-                  <span className="menu-item-left">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <circle cx="9" cy="21" r="1" />
-                      <circle cx="20" cy="21" r="1" />
-                      <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-                    </svg>
-                    Cart &amp; Orders
-                  </span>
-                  {(cart?.itemCount ?? 0) > 0 && (
-                    <span className="cart-badge">{cart?.itemCount}</span>
                   )}
                 </button>
 
