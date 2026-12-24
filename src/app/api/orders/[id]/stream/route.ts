@@ -15,45 +15,67 @@ export async function GET(
     const initial = await trackOrder(user, id);
 
     const encoder = new TextEncoder();
+    let closed = false;
+    let interval: ReturnType<typeof setInterval> | null = null;
+
     const stream = new ReadableStream({
       async start(controller) {
-        let lastStatus = initial.status;
-        const send = (data: unknown) => {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
-        };
-
-        send(initial);
-
-        if (lastStatus === "DELIVERED" || lastStatus === "CANCELLED") {
-          controller.close();
-          return;
-        }
-
-        const interval = setInterval(async () => {
-          try {
-            const current = await trackOrder(user, id);
-            if (current.status !== lastStatus) {
-              lastStatus = current.status;
-              send(current);
-            }
-            if (current.status === "DELIVERED" || current.status === "CANCELLED") {
-              clearInterval(interval);
-              controller.close();
-            }
-          } catch {
+        const cleanup = () => {
+          if (closed) return;
+          closed = true;
+          if (interval) {
             clearInterval(interval);
-            controller.close();
+            interval = null;
           }
-        }, 5000);
-
-        req.signal.addEventListener("abort", () => {
-          clearInterval(interval);
           try {
             controller.close();
           } catch {
             // already closed
           }
-        });
+        };
+
+        const send = (data: unknown) => {
+          if (closed) return;
+          try {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
+          } catch {
+            cleanup();
+          }
+        };
+
+        let lastStatus = initial.status;
+        send(initial);
+
+        if (lastStatus === "DELIVERED" || lastStatus === "CANCELLED") {
+          cleanup();
+          return;
+        }
+
+        interval = setInterval(async () => {
+          if (closed) return;
+          try {
+            const current = await trackOrder(user, id);
+            if (closed) return;
+            if (current.status !== lastStatus) {
+              lastStatus = current.status;
+              send(current);
+            }
+            if (current.status === "DELIVERED" || current.status === "CANCELLED") {
+              cleanup();
+            }
+          } catch {
+            cleanup();
+          }
+        }, 5000);
+
+        req.signal.addEventListener("abort", cleanup);
+      },
+      cancel() {
+        closed = true;
+        if (interval) {
+          clearInterval(interval);
+          interval = null;
+        }
       },
     });
 

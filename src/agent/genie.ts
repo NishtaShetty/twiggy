@@ -13,7 +13,7 @@ export function getGroqModel() {
     throw new Error("GROQ_API_KEY is not set in environment.");
   }
   const groq = createGroq({ apiKey });
-  const modelId = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+  const modelId = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
   return groq(modelId);
 }
 
@@ -28,7 +28,7 @@ export function buildGenieSystemPrompt(user: AuthenticatedUser): string {
     "3. Ask AT MOST ONE clarifying question only when a request is genuinely ambiguous and cannot be inferred (e.g. 'something nice' or 'make it two' when the cart is empty). Otherwise act and state your assumption.",
     "4. Handle multi-turn edits naturally (e.g. 'make it two', 'swap it for something less spicy') using view_cart, update_cart_item, and add_to_cart.",
     "5. If add_to_cart returns DIFFERENT_RESTAURANT, ask the user if they want to replace their current cart, and only pass replace_cart: true after they say yes.",
-    "6. Always call preview_order and show the full cart summary (items, total in ₹, ETA, address) and ask the user for 'yes' BEFORE calling place_order.",
+    "6. Always call preview_order and show the full cart summary (items, total in ₹, ETA, address) and ask the user for 'yes' BEFORE calling place_order. Never call place_order in the same turn as preview_order.",
     "7. If preview_order shows requiresHighValueConfirmation: true (total > ₹2,000), explicitly tell the user the total exceeds ₹2,000 and ask for explicit confirmation before passing confirm_high_value: true.",
     "8. Never claim an order was placed unless place_order succeeded and returned an order ID.",
     "9. If the user states a new allergy or diet limit in chat, acknowledge it is active for this session and offer to save it to their profile.",
@@ -47,8 +47,64 @@ export async function createGenieMcpToolset(params: {
   const client = new Client({ name: "twiggy-genie-agent", version: "1.0.0" });
   await client.connect(clientTransport);
 
+  function compactDish(d: Record<string, unknown>) {
+    return {
+      id: d.id,
+      name: d.name,
+      vegType: d.vegType,
+      jainFriendly: d.jainFriendly,
+      spiceLevel: d.spiceLevel,
+      allergens: d.allergens,
+      priceRupees: d.priceRupees,
+    };
+  }
+
+  function compactToolResult(name: string, data: unknown) {
+    if (!data || typeof data !== "object") return data;
+    const obj = data as Record<string, unknown>;
+
+    if (name === "search_restaurants" && Array.isArray(obj.restaurants)) {
+      const all = obj.restaurants as Array<Record<string, unknown>>;
+      return {
+        totalMatched: all.length,
+        restaurants: all.slice(0, 4).map((r) => ({
+          id: r.id,
+          name: r.name,
+          cuisine: r.cuisine,
+          rating: r.rating,
+          isOpenNow: r.isOpenNow,
+          etaMinutes: r.etaMinutes,
+          matchingDishes: Array.isArray(r.matchingDishes)
+            ? (r.matchingDishes as Array<Record<string, unknown>>).slice(0, 3).map(compactDish)
+            : [],
+        })),
+      };
+    }
+
+    if (name === "get_menu" && Array.isArray(obj.dishes)) {
+      const allDishes = obj.dishes as Array<Record<string, unknown>>;
+      const rest = (obj.restaurant ?? {}) as Record<string, unknown>;
+      return {
+        restaurant: {
+          id: rest.id,
+          name: rest.name,
+          cuisine: rest.cuisine,
+          rating: rest.rating,
+          isOpenNow: rest.isOpenNow,
+        },
+        totalDishes: allDishes.length,
+        dishes: allDishes.slice(0, 10).map(compactDish),
+      };
+    }
+
+    return data;
+  }
+
   async function callMcp(name: string, args: Record<string, unknown>) {
-    const res = await client.callTool({ name, arguments: args });
+    const cleanArgs = Object.fromEntries(
+      Object.entries(args).filter(([, v]) => v !== null && v !== undefined)
+    );
+    const res = await client.callTool({ name, arguments: cleanArgs });
     if (res.isError) {
       const errText =
         Array.isArray(res.content) && res.content[0] && "text" in res.content[0]
@@ -56,7 +112,7 @@ export async function createGenieMcpToolset(params: {
           : JSON.stringify({ error: { code: "TOOL_ERROR", message: "Tool failed." } });
       return { ok: false, ...JSON.parse(errText) };
     }
-    return res.structuredContent ?? res.content;
+    return compactToolResult(name, res.structuredContent ?? res.content);
   }
 
   const tools: ToolSet = {
@@ -64,17 +120,17 @@ export async function createGenieMcpToolset(params: {
       description:
         "Search restaurants and matching dishes in the user's city with optional filters.",
       inputSchema: z.object({
-        query: z.string().optional(),
-        city: z.string().optional(),
-        cuisine: z.string().optional(),
-        veg_only: z.boolean().optional(),
-        jain_only: z.boolean().optional(),
-        max_price_rupees: z.number().positive().optional(),
-        min_rating: z.number().min(0).max(5).optional(),
-        max_eta_minutes: z.number().positive().optional(),
-        min_spice_level: z.number().int().min(0).max(5).optional(),
-        max_spice_level: z.number().int().min(0).max(5).optional(),
-        open_only: z.boolean().optional(),
+        query: z.string().nullish(),
+        city: z.string().nullish(),
+        cuisine: z.string().nullish(),
+        veg_only: z.boolean().nullish(),
+        jain_only: z.boolean().nullish(),
+        max_price_rupees: z.number().positive().nullish(),
+        min_rating: z.number().min(0).max(5).nullish(),
+        max_eta_minutes: z.number().positive().nullish(),
+        min_spice_level: z.number().int().min(0).max(5).nullish(),
+        max_spice_level: z.number().int().min(0).max(5).nullish(),
+        open_only: z.boolean().nullish(),
       }),
       execute: async (args) => callMcp("search_restaurants", args),
     }),
@@ -83,7 +139,7 @@ export async function createGenieMcpToolset(params: {
       description: "Fetch the menu for a restaurant by ID (e.g. R001).",
       inputSchema: z.object({
         restaurant_id: z.string().min(1),
-        safe_only: z.boolean().optional(),
+        safe_only: z.boolean().nullish(),
       }),
       execute: async (args) => callMcp("get_menu", args),
     }),
@@ -93,7 +149,7 @@ export async function createGenieMcpToolset(params: {
       inputSchema: z.object({
         dish_id: z.string().min(1),
         quantity: z.number().int().min(1).max(50).default(1),
-        replace_cart: z.boolean().optional(),
+        replace_cart: z.boolean().nullish(),
       }),
       execute: async (args) => callMcp("add_to_cart", args),
     }),
@@ -117,7 +173,7 @@ export async function createGenieMcpToolset(params: {
       description:
         "Preview the order and generate a confirmationId. Always show this to the user and wait for 'yes' before calling place_order.",
       inputSchema: z.object({
-        delivery_address: z.string().min(3).max(250).optional(),
+        delivery_address: z.string().min(3).max(250).nullish(),
       }),
       execute: async (args) => callMcp("preview_order", args),
     }),
@@ -127,7 +183,7 @@ export async function createGenieMcpToolset(params: {
         "Place an order using confirmation_id from a previous preview_order AFTER the user explicitly said yes.",
       inputSchema: z.object({
         confirmation_id: z.string().min(1),
-        confirm_high_value: z.boolean().optional(),
+        confirm_high_value: z.boolean().nullish(),
       }),
       execute: async (args) => {
         const gate = checkGenieConsentGate({

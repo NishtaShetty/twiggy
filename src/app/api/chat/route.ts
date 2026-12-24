@@ -15,6 +15,36 @@ function stricterDiet(profileDiet: DietType, sessionDiet?: DietType | null): Die
   return rank[sessionDiet] > rank[profileDiet] ? sessionDiet : profileDiet;
 }
 
+function trimUiMessagesForContext(messages: UIMessage[]): UIMessage[] {
+  return messages
+    .slice(-6)
+    .map((m) => {
+      const kept: UIMessage["parts"] = [];
+      for (const p of m.parts) {
+        if (p.type === "text") {
+          kept.push(p);
+        } else if (
+          (p.type === "tool-preview_order" ||
+            ("toolName" in p && p.toolName === "preview_order")) &&
+          "state" in p &&
+          p.state === "output-available" &&
+          "output" in p &&
+          p.output &&
+          typeof p.output === "object" &&
+          "confirmationId" in p.output &&
+          typeof (p.output as { confirmationId?: unknown }).confirmationId === "string"
+        ) {
+          kept.push({
+            type: "text",
+            text: `[Order preview generated: confirmation_id=${(p.output as { confirmationId: string }).confirmationId}]`,
+          });
+        }
+      }
+      return { ...m, parts: kept };
+    })
+    .filter((m) => m.parts.length > 0);
+}
+
 function getTextFromUIMessage(msg: UIMessage): string {
   return msg.parts
     .filter((p): p is { type: "text"; text: string } => p.type === "text")
@@ -143,13 +173,14 @@ export async function POST(req: NextRequest) {
       priorPreviewIds,
     });
 
-    const modelMessages = await convertToModelMessages(uiMessages);
+    const modelMessages = await convertToModelMessages(trimUiMessagesForContext(uiMessages));
     const result = streamText({
       model: getGroqModel(),
       system: buildGenieSystemPrompt(effectiveUser),
       messages: modelMessages,
       tools,
-      stopWhen: stepCountIs(8),
+      maxOutputTokens: 1024,
+      stopWhen: stepCountIs(5),
       onFinish: async ({ text, steps }) => {
         try {
           const toolSummaries: Array<Record<string, unknown>> = [];
