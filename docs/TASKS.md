@@ -18,7 +18,7 @@
 - [x] Allergen, diet, budget, injection tests
 - [ ] Manual run in Inspector and Claude
 ## 6. Deploy
-- [ ] Public deployment
+- [x] Public deployment
 ## 7. Genie
 - [x] Streaming chat, tool trace, live cart
 - [x] Multi-turn edits, clarifying question, consent gate

@@ -1,7 +1,7 @@
 # Twiggy Genie
 Order food from any AI assistant over MCP, or from Twiggy's own chat agent.
 
-**Live app:** TODO · **MCP endpoint:** TODO `/mcp`
+**Live app:** https://twiggy-khaki.vercel.app · **MCP endpoint:** https://twiggy-khaki.vercel.app/mcp
 
 ## Features
 TODO: list only what works in the deployed version.
