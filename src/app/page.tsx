@@ -138,6 +138,8 @@ export default function GeniePage() {
   const [input, setInput] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [profileTab, setProfileTab] = useState<"profile" | "diet" | "budget" | "location" | "account">("profile");
+  const [editingProfile, setEditingProfile] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editAddress, setEditAddress] = useState("");
@@ -341,7 +343,7 @@ export default function GeniePage() {
         return;
       }
       setUser(data.user);
-      setProfileOpen(false);
+      setEditingProfile(false);
     } finally {
       setSavingProfile(false);
     }
@@ -421,9 +423,9 @@ export default function GeniePage() {
           </div>
           <button
             type="button"
-            className="nav-icon-btn active"
+            className={`nav-icon-btn ${!profileOpen ? "active" : ""}`}
             title="Home / Chat"
-            onClick={handleNewChat}
+            onClick={() => setProfileOpen(false)}
           >
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
@@ -446,9 +448,12 @@ export default function GeniePage() {
           </button>
           <button
             type="button"
-            className="nav-icon-btn"
-            title="Preferences & Diet"
-            onClick={() => setProfileOpen(true)}
+            className={`nav-icon-btn ${profileOpen ? "active" : ""}`}
+            title="Profile & Preferences"
+            onClick={() => {
+              setProfileTab("profile");
+              setProfileOpen(true);
+            }}
           >
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="3" />
@@ -550,10 +555,259 @@ export default function GeniePage() {
           </div>
         </header>
 
-        {/* Two-column workspace */}
+        {/* MAIN WORKSPACE: PROFILE & PREFERENCES OR CHAT */}
         <main className="main-grid">
-          {/* LEFT COLUMN: HERO OR STREAMING CHAT */}
-          <section className="chat-column">
+          {profileOpen ? (
+            <section className="profile-shell">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+                <div>
+                  <h1 className="serif" style={{ margin: 0, fontSize: 32, fontWeight: 600 }}>
+                    Profile &amp; Preferences
+                  </h1>
+                  <p style={{ margin: "4px 0 0", fontSize: 13.5, color: "var(--text-muted)" }}>
+                    Personalize your experience with Twiggy Genie
+                  </p>
+                </div>
+                <button type="button" className="btn btn-sm" onClick={() => setProfileOpen(false)}>
+                  Back to Chat
+                </button>
+              </div>
+
+              {profileError && <div className="error-box" style={{ marginTop: 12 }}>{profileError}</div>}
+
+              <div className="profile-layout">
+                <nav className="profile-nav">
+                  {(
+                    [
+                      ["profile", "Profile"],
+                      ["diet", "Diet & Allergies"],
+                      ["budget", "Budget"],
+                      ["location", "Location"],
+                      ["account", "Account"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`profile-nav-btn ${profileTab === key ? "active" : ""}`}
+                      onClick={() => {
+                        setProfileTab(key);
+                        setEditingProfile(false);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </nav>
+
+                <form className="profile-card-inner" onSubmit={handleSaveProfile}>
+                  {profileTab === "profile" && (
+                    <>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                          <span className="avatar-circle" style={{ width: 68, height: 68, fontSize: 22 }}>
+                            {initials}
+                          </span>
+                          <div>
+                            <h2 className="serif" style={{ margin: 0, fontSize: 24 }}>{displayName}</h2>
+                            <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
+                              {user.email || "Demo account"}
+                            </div>
+                            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 3 }}>
+                              Food explorer · Verified dietary guardrails
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setEditingProfile((v) => !v)}
+                        >
+                          {editingProfile ? "Cancel" : "Edit Profile"}
+                        </button>
+                      </div>
+
+                      {editingProfile ? (
+                        <div style={{ marginTop: 18 }}>
+                          <div className="field">
+                            <label>Name</label>
+                            <input value={editName} onChange={(e) => setEditName(e.target.value)} />
+                          </div>
+                          <button type="submit" className="btn btn-primary" disabled={savingProfile}>
+                            {savingProfile ? "Saving..." : "Save Name"}
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="profile-info-grid">
+                            <div className="profile-info-box">
+                              <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>City</div>
+                              <div style={{ fontSize: 15, fontWeight: 600 }}>{user.city}</div>
+                            </div>
+                            <div className="profile-info-box">
+                              <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>Delivery Address</div>
+                              <div style={{ fontSize: 14, fontWeight: 600 }}>{user.address}</div>
+                            </div>
+                          </div>
+
+                          <h3 className="serif" style={{ margin: "6px 0 10px", fontSize: 18 }}>
+                            Quick Preferences
+                          </h3>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                            <span className="pill pill-accent" style={{ padding: "5px 12px" }}>
+                              {user.diet}
+                            </span>
+                            {user.allergens.map((a) => (
+                              <span key={a} className="pill pill-danger" style={{ padding: "5px 12px" }}>
+                                {a} allergy
+                              </span>
+                            ))}
+                            <span className="pill" style={{ padding: "5px 12px" }}>
+                              Budget: ₹{user.defaultBudgetPaise / 100}
+                            </span>
+                          </div>
+
+                          <div className="profile-tip-bar">
+                            <span>Your preferences are enforced in code on every search, cart add, and order.</span>
+                          </div>
+                        </>
+                      )}
+                    </>
+                  )}
+
+                  {profileTab === "diet" && (
+                    <>
+                      <h3 className="serif" style={{ margin: "0 0 14px", fontSize: 22 }}>
+                        Diet &amp; Allergies
+                      </h3>
+                      <div className="field">
+                        <label>Diet</label>
+                        <div className="diet-grid">
+                          {DIETS.map((d) => (
+                            <button
+                              type="button"
+                              key={d}
+                              className={`diet-pill ${editDiet === d ? "active" : ""}`}
+                              onClick={() => setEditDiet(d)}
+                            >
+                              {d}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="field" style={{ marginTop: 14 }}>
+                        <label>Allergens</label>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                          {ALLERGENS.map((a) => (
+                            <button
+                              type="button"
+                              key={a}
+                              className={`pill ${editAllergens.includes(a) ? "pill-danger" : ""}`}
+                              style={{ padding: "6px 12px" }}
+                              onClick={() =>
+                                setEditAllergens((prev) =>
+                                  prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]
+                                )
+                              }
+                            >
+                              {a}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <button type="submit" className="btn btn-primary" style={{ marginTop: 10 }} disabled={savingProfile}>
+                        {savingProfile ? "Saving..." : "Save Diet & Allergies"}
+                      </button>
+                    </>
+                  )}
+
+                  {profileTab === "budget" && (
+                    <>
+                      <h3 className="serif" style={{ margin: "0 0 14px", fontSize: 22 }}>
+                        Default Budget
+                      </h3>
+                      <div className="field">
+                        <label>Budget (₹)</label>
+                        <input
+                          type="number"
+                          min={50}
+                          max={100000}
+                          value={editBudget}
+                          onChange={(e) => setEditBudget(Number(e.target.value))}
+                        />
+                      </div>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+                        {[250, 500, 1000, 2000].map((amt) => (
+                          <button
+                            key={amt}
+                            type="button"
+                            className={`pill ${editBudget === amt ? "pill-accent" : ""}`}
+                            onClick={() => setEditBudget(amt)}
+                          >
+                            ₹{amt}
+                          </button>
+                        ))}
+                      </div>
+                      <button type="submit" className="btn btn-primary" disabled={savingProfile}>
+                        {savingProfile ? "Saving..." : "Save Budget"}
+                      </button>
+                    </>
+                  )}
+
+                  {profileTab === "location" && (
+                    <>
+                      <h3 className="serif" style={{ margin: "0 0 14px", fontSize: 22 }}>
+                        Delivery Location
+                      </h3>
+                      <div className="field">
+                        <label>City</label>
+                        <select value={editCity} onChange={(e) => setEditCity(e.target.value)}>
+                          {CITIES.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label>Delivery Address</label>
+                        <input
+                          required
+                          value={editAddress}
+                          onChange={(e) => setEditAddress(e.target.value)}
+                        />
+                      </div>
+                      <button type="submit" className="btn btn-primary" disabled={savingProfile}>
+                        {savingProfile ? "Saving..." : "Save Location"}
+                      </button>
+                    </>
+                  )}
+
+                  {profileTab === "account" && (
+                    <>
+                      <h3 className="serif" style={{ margin: "0 0 14px", fontSize: 22 }}>
+                        Account
+                      </h3>
+                      <div className="profile-info-grid">
+                        <div className="profile-info-box">
+                          <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>Email</div>
+                          <div style={{ fontSize: 14, fontWeight: 600 }}>{user.email || "Demo session"}</div>
+                        </div>
+                        <div className="profile-info-box">
+                          <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>User ID</div>
+                          <div style={{ fontSize: 12, fontWeight: 600, wordBreak: "break-all" }}>{user.id}</div>
+                        </div>
+                      </div>
+                      <button type="button" className="btn" onClick={() => void handleLogout()}>
+                        Log Out
+                      </button>
+                    </>
+                  )}
+                </form>
+              </div>
+            </section>
+          ) : (
+            <section className="chat-column">
             {unsavedAllergens.length > 0 && (
               <div className="banner" style={{ borderRadius: 14, marginBottom: 12 }}>
                 <span>
@@ -719,7 +973,8 @@ export default function GeniePage() {
                 </form>
               </div>
             )}
-          </section>
+            </section>
+          )}
         </main>
       </div>
 
@@ -892,126 +1147,6 @@ export default function GeniePage() {
               </div>
             </section>
           </div>
-        </div>
-      )}
-
-      {/* Profile & Preferences Modal */}
-      {profileOpen && (
-        <div className="modal-backdrop" onClick={() => setProfileOpen(false)}>
-          <form
-            className="modal-card"
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleSaveProfile}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <span className="avatar-circle" style={{ width: 42, height: 42, fontSize: 15 }}>
-                  {initials}
-                </span>
-                <div>
-                  <h3 className="serif" style={{ margin: 0, fontSize: 22 }}>
-                    Profile &amp; Preferences
-                  </h3>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    {user.email || "Demo session"}
-                  </div>
-                </div>
-              </div>
-              <button type="button" className="btn btn-sm" onClick={() => setProfileOpen(false)}>
-                Close
-              </button>
-            </div>
-
-            {profileError && <div className="error-box">{profileError}</div>}
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <div className="field">
-                <label>Name</label>
-                <input
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  placeholder="Your name"
-                />
-              </div>
-
-              <div className="field">
-                <label>City</label>
-                <select value={editCity} onChange={(e) => setEditCity(e.target.value)}>
-                  {CITIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="field">
-              <label>Delivery Address</label>
-              <input
-                required
-                value={editAddress}
-                onChange={(e) => setEditAddress(e.target.value)}
-                placeholder="Street, Area, City"
-              />
-            </div>
-
-            <div className="field">
-              <label>Diet</label>
-              <div className="diet-grid">
-                {DIETS.map((d) => (
-                  <button
-                    type="button"
-                    key={d}
-                    className={`diet-pill ${editDiet === d ? "active" : ""}`}
-                    onClick={() => setEditDiet(d)}
-                  >
-                    {d}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="field">
-              <label>Allergens</label>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                {ALLERGENS.map((a) => (
-                  <button
-                    type="button"
-                    key={a}
-                    className={`pill ${editAllergens.includes(a) ? "pill-danger" : ""}`}
-                    onClick={() =>
-                      setEditAllergens((prev) =>
-                        prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]
-                      )
-                    }
-                  >
-                    {a}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="field">
-              <label>Default Budget (₹)</label>
-              <input
-                type="number"
-                min={50}
-                max={100000}
-                value={editBudget}
-                onChange={(e) => setEditBudget(Number(e.target.value))}
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="btn btn-primary"
-              style={{ width: "100%", marginTop: 6, padding: "10px 14px" }}
-              disabled={savingProfile}
-            >
-              {savingProfile ? "Saving..." : "Save Profile"}
-            </button>
-          </form>
         </div>
       )}
     </div>
