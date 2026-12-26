@@ -365,4 +365,88 @@ describe("auth routes and per-user isolation", () => {
     );
     expect(limited.status).toBe(429);
   });
+
+  it("rejects signup when delivery address mentions a different city", async () => {
+    const { POST: signup } = await import("@/app/api/auth/signup/route");
+
+    const res = await signup(
+      new NextRequest("http://localhost/api/auth/signup", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "4.4.4.4" },
+        body: JSON.stringify({
+          email: "mismatch@example.com",
+          password: "password123",
+          name: "Mismatch",
+          city: "Mumbai",
+          address: "MG Road, Bengaluru",
+          diet: "veg",
+          allergens: [],
+        }),
+      })
+    );
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("VALIDATION_ERROR");
+    expect(body.error.message).toContain("Bengaluru");
+  });
+
+  it("validates neighborhood address via Nominatim geocoding and saves real coordinates", async () => {
+    const { POST: signup } = await import("@/app/api/auth/signup/route");
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify([
+            {
+              lat: "19.0596",
+              lon: "72.8295",
+              address: { city: "Mumbai" },
+            },
+          ]),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+    );
+
+    try {
+      // "Bandra West" without city name -> rejected when city is Bengaluru
+      const badRes = await signup(
+        new NextRequest("http://localhost/api/auth/signup", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": "5.5.5.5" },
+          body: JSON.stringify({
+            email: "bandra-blr@example.com",
+            password: "password123",
+            name: "Bandra Test",
+            city: "Bengaluru",
+            address: "Bandra West",
+            diet: "veg",
+            allergens: [],
+          }),
+        })
+      );
+      expect(badRes.status).toBe(400);
+
+      // Accepted when city is Mumbai, and saves real geocoded lat/lng
+      const goodRes = await signup(
+        new NextRequest("http://localhost/api/auth/signup", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": "6.6.6.6" },
+          body: JSON.stringify({
+            email: "bandra-bom@example.com",
+            password: "password123",
+            name: "Bandra Test",
+            city: "Mumbai",
+            address: "Bandra West",
+            diet: "veg",
+            allergens: [],
+          }),
+        })
+      );
+      expect(goodRes.status).toBe(201);
+      const goodBody = (await goodRes.json()) as { user: { lat: number; lng: number } };
+      expect(goodBody.user.lat).toBeCloseTo(19.0596, 3);
+      expect(goodBody.user.lng).toBeCloseTo(72.8295, 3);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

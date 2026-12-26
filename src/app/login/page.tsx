@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"];
 const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;
 const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
@@ -14,7 +13,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [city, setCity] = useState("Bengaluru");
-  const [address, setAddress] = useState("MG Road, Bengaluru");
+  const [address, setAddress] = useState("");
   const [diet, setDiet] = useState<(typeof DIETS)[number]>("veg");
   const [allergens, setAllergens] = useState<string[]>([]);
   const [budget, setBudget] = useState(500);

@@ -3,7 +3,7 @@ import { and, eq, gt, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { apiTokens, users, type DietType } from "@/db/schema";
-import { resolveCity } from "./cities";
+import { geocodeAndValidateAddress, resolveCity } from "./cities";
 
 export const DietSchema = z.enum(["veg", "jain", "eggetarian", "nonveg"]);
 
@@ -121,6 +121,11 @@ export async function createUserAndToken(
     throw new AuthError("INVALID_CITY", `Unsupported city: ${input.city}`, 400);
   }
 
+  const addrCheck = await geocodeAndValidateAddress(input.address, cityInfo.name);
+  if (!addrCheck.valid) {
+    throw new AuthError("VALIDATION_ERROR", addrCheck.reason ?? "Invalid delivery address.", 400);
+  }
+
   const emailNormalized = input.email.trim().toLowerCase();
   const existing = await db
     .select({ id: users.id })
@@ -141,8 +146,8 @@ export async function createUserAndToken(
       name: input.name.trim(),
       city: cityInfo.name,
       address: input.address.trim(),
-      lat: cityInfo.lat,
-      lng: cityInfo.lng,
+      lat: addrCheck.lat ?? cityInfo.lat,
+      lng: addrCheck.lng ?? cityInfo.lng,
       diet: input.diet,
       allergens: input.allergens.map((a) => a.trim().toLowerCase()),
       defaultBudgetPaise: input.defaultBudgetRupees * 100,
@@ -290,6 +295,20 @@ export async function updateUserProfile(
     patch.city = cityInfo.name;
     patch.lat = cityInfo.lat;
     patch.lng = cityInfo.lng;
+  }
+
+  if (input.address !== undefined) {
+    const targetCity = patch.city ?? (await getUserProfile(userId))?.city;
+    if (targetCity) {
+      const addrCheck = await geocodeAndValidateAddress(input.address, targetCity);
+      if (!addrCheck.valid) {
+        throw new AuthError("VALIDATION_ERROR", addrCheck.reason ?? "Invalid delivery address.", 400);
+      }
+      if (addrCheck.lat !== undefined && addrCheck.lng !== undefined) {
+        patch.lat = addrCheck.lat;
+        patch.lng = addrCheck.lng;
+      }
+    }
   }
 
   const [updated] = await db
