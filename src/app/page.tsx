@@ -4,6 +4,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isToolUIPart } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ChatMarkdown } from "@/components/ChatMarkdown";
 
 interface UserProfile {
   id: string;
@@ -918,7 +919,11 @@ export default function GeniePage() {
                     >
                       {m.parts.map((part, idx) => {
                         if (part.type === "text") {
-                          return <div key={idx}>{part.text}</div>;
+                          return m.role === "assistant" ? (
+                            <ChatMarkdown key={idx} text={part.text} />
+                          ) : (
+                            <div key={idx}>{part.text}</div>
+                          );
                         }
                         if (isToolUIPart(part)) {
                           const toolName =
@@ -926,6 +931,11 @@ export default function GeniePage() {
                               ? part.toolName
                               : part.type.replace(/^tool-/, "");
                           const isErr = part.state === "output-error";
+                          const statusLabel = isErr
+                            ? "failed"
+                            : part.state === "output-available"
+                              ? "done"
+                              : "running...";
                           return (
                             <details key={idx} className="tool-trace">
                               <summary>
@@ -933,7 +943,7 @@ export default function GeniePage() {
                                   {toolName}
                                 </span>
                                 <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>
-                                  {part.state}
+                                  {statusLabel}
                                 </span>
                               </summary>
                               <pre>

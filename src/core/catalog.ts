@@ -204,12 +204,12 @@ export async function searchRestaurants(
       isOpenNow: openNow,
       priceBand: r.priceBand,
       etaMinutes: fastestEta,
-      matchingDishes: matchingDishes.slice(0, 8),
+      matchingDishes: matchingDishes.slice(0, 4),
     });
   }
 
   results.sort((a, b) => Number(b.isOpenNow) - Number(a.isOpenNow) || b.rating - a.rating);
-  return results;
+  return results.slice(0, 8);
 }
 
 export async function getMenu(

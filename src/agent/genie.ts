@@ -1,4 +1,4 @@
-import { createGroq } from "@ai-sdk/groq";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { tool, type ToolSet } from "ai";
@@ -7,26 +7,21 @@ import type { AuthenticatedUser } from "@/core/auth";
 import { createTwiggyMcpServer } from "@/mcp/server";
 import { checkGenieConsentGate } from "./consent";
 
-export function getGroqModelChain() {
-  const apiKey = process.env.GROQ_API_KEY;
+export function getGeminiModelChain() {
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    throw new Error("GROQ_API_KEY is not set in environment.");
+    throw new Error("GEMINI_API_KEY is not set in environment.");
   }
-  const groq = createGroq({ apiKey });
-  const primary = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+  const google = createGoogleGenerativeAI({ apiKey });
+  const primary = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const ids = Array.from(
-    new Set([
-      primary,
-      "llama-3.3-70b-versatile",
-      "meta-llama/llama-4-scout-17b-16e-instruct",
-      "llama-3.1-8b-instant",
-    ])
+    new Set([primary, "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"])
   );
-  return ids.map((id) => ({ id, model: groq(id) }));
+  return ids.map((id) => ({ id, model: google(id) }));
 }
 
-export function getGroqModel() {
-  return getGroqModelChain()[0]!.model;
+export function getGeminiModel() {
+  return getGeminiModelChain()[0]!.model;
 }
 
 export function buildGenieSystemPrompt(user: AuthenticatedUser): string {
@@ -37,7 +32,7 @@ export function buildGenieSystemPrompt(user: AuthenticatedUser): string {
     "Rules you must follow:",
     "1. You can ONLY inspect restaurants, menus, carts, and orders using the MCP tools.",
     "2. Never invent restaurant names, dish IDs, prices, or order IDs. Report tool errors honestly.",
-    "3. Ask AT MOST ONE clarifying question only when a request is genuinely ambiguous and cannot be inferred (e.g. 'something nice' or 'make it two' when the cart is empty). Otherwise act and state your assumption.",
+    "3. Ask AT MOST ONE clarifying question when the request is vague and has no dish, cuisine, or category (e.g. 'something nice' or 'make it two' when the cart is empty) — do NOT call add_to_cart on vague requests until the user clarifies. Otherwise act and state your assumption.",
     "4. Handle multi-turn edits naturally (e.g. 'make it two', 'swap it for something less spicy') using view_cart, update_cart_item, and add_to_cart.",
     "5. If add_to_cart returns DIFFERENT_RESTAURANT, ask the user if they want to replace their current cart, and only pass replace_cart: true after they say yes.",
     "6. Always call preview_order and show the full cart summary (items, total in ₹, ETA, address) and ask the user for 'yes' BEFORE calling place_order. Never call place_order in the same turn as preview_order.",

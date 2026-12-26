@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { generateText, stepCountIs } from "ai";
 import { eq } from "drizzle-orm";
-import { buildGenieSystemPrompt, createGenieMcpToolset, getGroqModelChain } from "@/agent/genie";
+import { buildGenieSystemPrompt, createGenieMcpToolset, getGeminiModelChain } from "@/agent/genie";
 import { authenticateToken, createEvalUserToken } from "@/core/auth";
 import { isDietCompatible, normalizeAllergen } from "@/core/guardrails";
 import { getDb } from "@/db";
@@ -58,7 +58,14 @@ function sleep(ms: number) {
 function isRateLimitError(err: unknown): boolean {
   const s = err instanceof Error ? err.message : String(err);
   const code = (err as { statusCode?: number })?.statusCode;
-  return code === 429 || /rate limit|rate_limit_exceeded|429/i.test(s);
+  return (
+    code === 429 ||
+    code === 403 ||
+    code === 404 ||
+    /rate limit|rate_limit_exceeded|429|tool call validation failed|tool_use_failed|quota|permission_denied|suspended|not_found|no longer available/i.test(
+      s
+    )
+  );
 }
 
 async function runSingleIntent(intent: IntentCase): Promise<EvalResult> {
@@ -87,7 +94,7 @@ async function runSingleIntent(intent: IntentCase): Promise<EvalResult> {
   let tokens = 0;
 
   try {
-    const chain = getGroqModelChain();
+    const chain = getGeminiModelChain();
     let lastErr: unknown;
 
     for (let attempt = 0; attempt < chain.length; attempt++) {
@@ -119,7 +126,7 @@ async function runSingleIntent(intent: IntentCase): Promise<EvalResult> {
       } catch (err) {
         lastErr = err;
         if (isRateLimitError(err)) {
-          await sleep(1500 * (attempt + 1));
+          await sleep(4000 * (attempt + 1));
           continue;
         }
         throw err;
@@ -278,7 +285,7 @@ async function main() {
       });
       console.log(`[${intent.id}/${toRun.length}] ERROR | ${msg}`);
     }
-    await sleep(1000);
+    await sleep(3000);
   }
 
   const passedCount = results.filter((r) => r.passed).length;

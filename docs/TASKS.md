@@ -23,8 +23,8 @@
 - [x] Streaming chat, tool trace, live cart
 - [x] Multi-turn edits, clarifying question, consent gate
 ## 8. Evals
-- [ ] Runner for all 40 intents
-- [ ] Results in README, failures logged
+- [x] Runner for all 40 intents
+- [x] Results in README, failures logged
 ## 9. Finish
 - [ ] Bonus features
 - [ ] README, ARCHITECTURE.md, walkthrough notes

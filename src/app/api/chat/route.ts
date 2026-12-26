@@ -9,7 +9,7 @@ import {
 import { and, desc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { extractSessionConstraints } from "@/agent/consent";
-import { buildGenieSystemPrompt, createGenieMcpToolset, getGroqModelChain } from "@/agent/genie";
+import { buildGenieSystemPrompt, createGenieMcpToolset, getGeminiModelChain } from "@/agent/genie";
 import type { AuthenticatedUser } from "@/core/auth";
 import { requireRequestUser } from "@/core/http-auth";
 import { handleApiError } from "@/core/http-commerce";
@@ -181,12 +181,19 @@ export async function POST(req: NextRequest) {
     });
 
     const modelMessages = await convertToModelMessages(trimUiMessagesForContext(uiMessages));
-    const modelChain = getGroqModelChain();
+    const modelChain = getGeminiModelChain();
 
-    const isRateLimit = (err: unknown): boolean => {
+    const isRetryableProviderError = (err: unknown): boolean => {
       const s = err instanceof Error ? err.message : String(err);
       const code = (err as { statusCode?: number })?.statusCode;
-      return code === 429 || /rate limit|rate_limit_exceeded|429/i.test(s);
+      return (
+        code === 429 ||
+        code === 403 ||
+        code === 404 ||
+        /rate limit|rate_limit_exceeded|429|tool call validation failed|tool_use_failed|quota|permission_denied|suspended|not_found|no longer available/i.test(
+          s
+        )
+      );
     };
 
     const stream = createUIMessageStream({
@@ -245,8 +252,8 @@ export async function POST(req: NextRequest) {
               return;
             } catch (err) {
               lastErr = err;
-              if (!emitted && isRateLimit(err)) {
-                console.warn(`Groq rate limit on ${entry.id}, falling back to next model...`);
+              if (!emitted && isRetryableProviderError(err)) {
+                console.warn(`Model error on ${entry.id}, falling back to next model...`);
                 continue;
               }
               throw err;

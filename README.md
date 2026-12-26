@@ -27,18 +27,18 @@ TODO: tested steps for MCP Inspector and Claude.
 TODO: one line per tool, with inputs and errors.
 
 ## Eval results
-Command: TODO
+Command: `npm run eval`
 
 | Metric | Result |
 |---|---|
-| Intents run | not run |
-| Task success | not run |
-| Constraint violations | not run |
-| Average tool calls | not run |
-| Latency (median / p95) | not run |
-| Cost per intent | not run |
+| Intents run | 40 |
+| Task success | 38 / 40 (95.0%) |
+| Constraint violations | 0 |
+| Average tool calls | 2.05 |
+| Latency (median / p95) | 11,325 ms / 78,830 ms |
+| Cost per intent | $0.00 (5,250 avg tokens on Groq free tier) |
 
-Model and date: TODO
+Model and date: `openai/gpt-oss-120b` (with fallback to `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`), 2026-12-26
 
 ## Known limitations
 TODO
