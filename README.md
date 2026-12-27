@@ -52,6 +52,19 @@ Use the returned token as `Authorization: Bearer <token>`.
 Supported `city` values: `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Pune`, `Chennai`.
 Supported canonical `allergens`: `gluten`, `tree_nut`, `peanut`, `soy`, `dairy`, `egg`, `shellfish` (common synonyms like `groundnut`, `cashew`, `milk`, `wheat`, `prawn` are normalized; unmappable allergens fail closed at cart/order time with `ALLERGEN_UNVERIFIABLE`).
 
+### Web UI test logins
+- **Demo account (`/login`):**
+  - **Email:** `demo@twiggy.dev`
+  - **Password:** `password123`
+- **Self-serve Sign Up (`/login`):** Open `https://twiggy-khaki.vercel.app/login` (works in an incognito window) and switch to **Sign Up** to create a fresh account with any email, password, city, diet, allergens, and budget.
+- **API login (`POST /api/auth/signup` & `POST /api/auth/login`):**
+  ```bash
+  curl -X POST BASE_URL/api/auth/login \
+    -H "Content-Type: application/json" \
+    -d '{"email":"demo@twiggy.dev","password":"password123"}'
+  ```
+  Returns `{ "user": ..., "token": "tg_..." }` and sets the HTTP-only session cookie.
+
 ## Connect an MCP client
 
 ### 1. MCP Inspector
@@ -116,3 +129,8 @@ Model and date: `gemini-3.5-flash-lite`, 2026-12-27
 - **Single-restaurant cart**: Carts are scoped to one restaurant at a time; adding from another restaurant returns `DIFFERENT_RESTAURANT` until `replace_cart: true` is confirmed.
 - **Flat fee model**: `delivery_fee_paise` and `tax_paise` are currently `0` in `preview_order` / `place_order` totals.
 - **Eval rate limits**: Running all 40 intents in `npm run eval` sequentially against free-tier LLM APIs can hit transient rate limits and trigger model fallback.
+
+## AI usage log
+- **Development assistant:** Built iteratively with AI coding assistance (schema/seed, service-layer guardrails, MCP Streamable HTTP server, Genie UI, Vitest suite, and eval runner), with every phase verified via `typecheck`, `lint`, `vitest`, and `npm run eval`.
+- **Runtime agent models:** Gemini (`gemini-3.5-flash-lite` primary, with automatic fallback to `gemini-2.5-flash` and `gemini-2.0-flash`) via Vercel AI SDK (`streamText` / `generateText`), plus Sarvam AI (`saaras:v4` STT, `bulbul:v4-flash` TTS) for voice ordering.
+- **Eval history:** Run 1 (2026-12-26) ran on Groq (`openai/gpt-oss-120b`, 38/40); Run 2 (2026-12-27) ran on Gemini (`gemini-3.5-flash-lite`, 40/40). Failures and fixes are documented in `docs/eval-log.md`.
