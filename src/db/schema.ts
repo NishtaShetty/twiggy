@@ -216,3 +216,43 @@ export const auditLogs = pgTable(
   },
   (t) => [index("audit_logs_user_idx").on(t.userId)]
 );
+
+export type GroupOrderStatus = "OPEN" | "LOCKED" | "PLACED" | "CANCELLED";
+
+export const groupOrders = pgTable(
+  "group_orders",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    shareCode: text("share_code").notNull().unique(),
+    hostUserId: uuid("host_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    restaurantId: text("restaurant_id")
+      .notNull()
+      .references(() => restaurants.id),
+    status: text("status").$type<GroupOrderStatus>().notNull().default("OPEN"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("group_orders_host_idx").on(t.hostUserId)]
+);
+
+export const groupOrderItems = pgTable(
+  "group_order_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    groupOrderId: uuid("group_order_id")
+      .notNull()
+      .references(() => groupOrders.id, { onDelete: "cascade" }),
+    participantName: text("participant_name").notNull(),
+    participantTokenHash: text("participant_token_hash").notNull(),
+    dishId: text("dish_id")
+      .notNull()
+      .references(() => dishes.id),
+    quantity: integer("quantity").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("group_order_items_group_idx").on(t.groupOrderId)]
+);

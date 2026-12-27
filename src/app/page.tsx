@@ -5,6 +5,7 @@ import { DefaultChatTransport, isToolUIPart } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChatMarkdown } from "@/components/ChatMarkdown";
+import { useVoiceOrdering } from "@/hooks/useVoiceOrdering";
 
 interface UserProfile {
   id: string;
@@ -55,6 +56,21 @@ interface OrderView {
   etaMinutes: number;
   deliveryAddress: string;
   items: Array<{ dishId: string; dishName: string; quantity: number; lineTotalPaise: number }>;
+}
+
+interface HostGroupOrderView {
+  id: string;
+  shareCode: string;
+  status: "OPEN" | "LOCKED" | "PLACED" | "CANCELLED";
+  isExpired: boolean;
+  restaurant: { id: string; name: string };
+  participants: Array<{
+    participantName: string;
+    subtotalRupees: number;
+    items: Array<{ id: string; dishName: string; quantity: number; lineTotalRupees: number }>;
+  }>;
+  itemCount: number;
+  totalRupees: number;
 }
 
 const ORDER_STEPS = [
@@ -153,6 +169,10 @@ export default function GeniePage() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSaved, setProfileSaved] = useState<string | null>(null);
+  const [groupOrder, setGroupOrder] = useState<HostGroupOrderView | null>(null);
+  const [groupBusy, setGroupBusy] = useState(false);
+  const [groupCopied, setGroupCopied] = useState(false);
+  const [groupError, setGroupError] = useState<string | null>(null);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const convIdRef = useRef<string | undefined>(undefined);
@@ -160,7 +180,11 @@ export default function GeniePage() {
 
   const refreshCartAndOrders = useCallback(async () => {
     try {
-      const [cRes, oRes] = await Promise.all([fetch("/api/cart"), fetch("/api/orders")]);
+      const [cRes, oRes, gRes] = await Promise.all([
+        fetch("/api/cart"),
+        fetch("/api/orders"),
+        fetch("/api/group-orders"),
+      ]);
       if (cRes.ok) {
         const cJson = (await cRes.json()) as { cart: CartView };
         setCart(cJson.cart);
@@ -168,6 +192,10 @@ export default function GeniePage() {
       if (oRes.ok) {
         const oJson = (await oRes.json()) as { orders: OrderView[] };
         setOrders(oJson.orders);
+      }
+      if (gRes.ok) {
+        const gJson = (await gRes.json()) as { groupOrder: HostGroupOrderView | null };
+        setGroupOrder(gJson.groupOrder);
       }
     } catch {
       // ignore transient errors
@@ -231,10 +259,39 @@ export default function GeniePage() {
     []
   );
 
+  const handleTranscript = useCallback((transcript: string) => {
+    setInput((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
+  }, []);
+
+  const {
+    isRecording,
+    isTranscribing,
+    isSpeaking,
+    voiceRepliesEnabled,
+    setVoiceRepliesEnabled,
+    voiceError,
+    setVoiceError,
+    toggleRecording,
+    speak,
+    stopSpeaking,
+  } = useVoiceOrdering({ onTranscript: handleTranscript });
+
+  const voiceRepliesRef = useRef(voiceRepliesEnabled);
+  voiceRepliesRef.current = voiceRepliesEnabled;
+
   const { messages, sendMessage, status, error, setMessages } = useChat({
     transport,
-    onFinish: () => {
+    onFinish: ({ message }) => {
       void refreshCartAndOrders();
+      if (voiceRepliesRef.current && message.role === "assistant") {
+        const text = message.parts
+          .filter((p): p is { type: "text"; text: string } => p.type === "text")
+          .map((p) => p.text)
+          .join(" ");
+        if (text.trim()) {
+          void speak(text);
+        }
+      }
     },
   });
 
@@ -246,6 +303,26 @@ export default function GeniePage() {
     (o) => o.status !== "DELIVERED" && o.status !== "CANCELLED"
   );
   const activeOrderId = activeOrder?.id;
+  const activeGroupCode =
+    groupOrder && groupOrder.status === "OPEN" && !groupOrder.isExpired
+      ? groupOrder.shareCode
+      : undefined;
+
+  useEffect(() => {
+    if (!activeGroupCode) return;
+    const es = new EventSource(`/api/group-orders/${activeGroupCode}/stream`);
+    es.onmessage = (ev) => {
+      try {
+        const updated = JSON.parse(ev.data) as HostGroupOrderView;
+        setGroupOrder(updated);
+      } catch {
+        // ignore
+      }
+    };
+    return () => {
+      es.close();
+    };
+  }, [activeGroupCode]);
 
   useEffect(() => {
     if (!activeOrderId) return;
@@ -307,6 +384,53 @@ export default function GeniePage() {
     const res = await fetch(`/api/orders/${orderId}`, { method: "POST" });
     if (res.ok) {
       await refreshCartAndOrders();
+    }
+  }
+
+  async function handleStartGroupOrder() {
+    setGroupBusy(true);
+    setGroupError(null);
+    try {
+      const res = await fetch("/api/group-orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId: cart?.restaurant?.id }),
+      });
+      const data = (await res.json()) as {
+        groupOrder?: HostGroupOrderView;
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.groupOrder) {
+        setGroupError(data.error?.message ?? "Could not start group order.");
+        return;
+      }
+      setGroupOrder(data.groupOrder);
+    } finally {
+      setGroupBusy(false);
+    }
+  }
+
+  async function handleCopyGroupLink(code: string) {
+    const url = `${window.location.origin}/group/${code}`;
+    await navigator.clipboard.writeText(url);
+    setGroupCopied(true);
+    setTimeout(() => setGroupCopied(false), 2000);
+  }
+
+  async function handleImportGroupOrder(code: string) {
+    setGroupBusy(true);
+    setGroupError(null);
+    try {
+      const res = await fetch(`/api/group-orders/${code}/checkout`, { method: "POST" });
+      const data = (await res.json()) as { cart?: CartView; error?: { message?: string } };
+      if (!res.ok || !data.cart) {
+        setGroupError(data.error?.message ?? "Could not import group items.");
+        return;
+      }
+      setCart(data.cart);
+      setGroupOrder(null);
+    } finally {
+      setGroupBusy(false);
     }
   }
 
@@ -372,8 +496,11 @@ export default function GeniePage() {
   }
 
   function handleNewChat() {
+    stopSpeaking();
+    setVoiceError(null);
     setConversationId(undefined);
     setSessionAllergens([]);
+    setAllergyToastDismissed(false);
     setMessages([]);
     setMenuOpen(false);
   }
@@ -381,6 +508,8 @@ export default function GeniePage() {
   async function sendText(text: string) {
     const trimmed = text.trim();
     if (!trimmed || status === "streaming" || status === "submitted") return;
+    stopSpeaking();
+    setVoiceError(null);
     setInput("");
     await sendMessage({ text: trimmed });
   }
@@ -870,36 +999,97 @@ export default function GeniePage() {
                           void sendText(input);
                         }
                       }}
-                      placeholder="Ask Genie for food, edits, or say yes to confirm..."
+                      placeholder={
+                        isRecording
+                          ? "Listening (English / Hinglish)... tap mic to stop"
+                          : isTranscribing
+                            ? "Transcribing voice..."
+                            : "Type or speak in English / Hinglish..."
+                      }
                     />
                     <div className="prompt-actions">
                       <button
                         type="button"
-                        className="btn btn-sm"
-                        style={{ whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 6 }}
+                        className="chat-cart-btn"
                         onClick={() => {
                           void refreshCartAndOrders();
                           setCartOpen(true);
                         }}
                       >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <circle cx="9" cy="21" r="1" />
+                          <circle cx="20" cy="21" r="1" />
+                          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                        </svg>
                         <span>Cart</span>
                         {(cart?.itemCount ?? 0) > 0 && (
                           <span className="cart-badge">{cart?.itemCount}</span>
                         )}
                       </button>
-                      <button
-                        type="submit"
-                        className="send-circle-btn"
-                        disabled={!input.trim() || isBusy}
-                        aria-label="Send"
-                      >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <line x1="22" y1="2" x2="11" y2="13" />
-                          <polygon points="22 2 15 22 11 13 2 9 22 2" />
-                        </svg>
-                      </button>
+                      <div className="composer-actions">
+                        <button
+                          type="button"
+                          className={`icon-circle-btn ${voiceRepliesEnabled ? "active" : ""}`}
+                          onClick={() => {
+                            if (voiceRepliesEnabled) {
+                              stopSpeaking();
+                              setVoiceRepliesEnabled(false);
+                            } else {
+                              setVoiceRepliesEnabled(true);
+                            }
+                          }}
+                          aria-label={voiceRepliesEnabled ? "Mute spoken replies" : "Enable spoken replies"}
+                          title={isSpeaking ? "Speaking..." : voiceRepliesEnabled ? "Spoken replies On" : "Spoken replies Off"}
+                        >
+                          {voiceRepliesEnabled ? (
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                            </svg>
+                          ) : (
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                              <line x1="23" y1="9" x2="17" y2="15" />
+                              <line x1="17" y1="9" x2="23" y2="15" />
+                            </svg>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          className={`mic-circle-btn ${isRecording ? "recording" : ""}`}
+                          onClick={toggleRecording}
+                          disabled={isBusy || isTranscribing}
+                          aria-label={isRecording ? "Stop recording" : "Start voice input"}
+                          title={isRecording ? "Stop recording" : "Speak in English or Hinglish"}
+                        >
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                            <line x1="12" y1="19" x2="12" y2="23" />
+                            <line x1="8" y1="23" x2="16" y2="23" />
+                          </svg>
+                        </button>
+                        <button
+                          type="submit"
+                          className="send-circle-btn"
+                          disabled={!input.trim() || isBusy || isRecording || isTranscribing}
+                          aria-label="Send"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <line x1="22" y1="2" x2="11" y2="13" />
+                            <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                          </svg>
+                        </button>
+                      </div>
                     </div>
                   </form>
+
+                  {voiceError && (
+                    <div className="error-box" style={{ maxWidth: 640, width: "100%", marginTop: 10 }}>
+                      {voiceError}
+                    </div>
+                  )}
 
                   <div className="chips-row">
                     {HERO_CHIPS.map((c) => (
@@ -977,6 +1167,7 @@ export default function GeniePage() {
                       </div>
                     ))}
                     {error && <div className="error-box">{error.message}</div>}
+                    {voiceError && <div className="error-box">{voiceError}</div>}
                     <div ref={chatEndRef} />
                   </div>
 
@@ -999,23 +1190,76 @@ export default function GeniePage() {
                         <span className="cart-badge">{cart?.itemCount}</span>
                       )}
                     </button>
-                    <input
-                      className="chat-text-input"
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      placeholder="Ask Genie for food, edits, or say yes to confirm..."
-                    />
-                    <button
-                      type="submit"
-                      className="send-circle-btn"
-                      disabled={!input.trim() || isBusy}
-                      aria-label="Send"
-                    >
+                    <div className="composer-pill">
+                      <input
+                        className="chat-text-input"
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        placeholder={
+                          isRecording
+                            ? "Listening (English / Hinglish)... tap mic to stop"
+                            : isTranscribing
+                              ? "Transcribing voice..."
+                              : "Type or speak in English / Hinglish..."
+                        }
+                      />
+                      <div className="composer-actions">
+                      <button
+                        type="button"
+                        className={`icon-circle-btn ${voiceRepliesEnabled ? "active" : ""}`}
+                        onClick={() => {
+                          if (voiceRepliesEnabled) {
+                            stopSpeaking();
+                            setVoiceRepliesEnabled(false);
+                          } else {
+                            setVoiceRepliesEnabled(true);
+                          }
+                        }}
+                        aria-label={voiceRepliesEnabled ? "Mute spoken replies" : "Enable spoken replies"}
+                        title={isSpeaking ? "Speaking..." : voiceRepliesEnabled ? "Spoken replies On" : "Spoken replies Off"}
+                      >
+                        {voiceRepliesEnabled ? (
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                          </svg>
+                        ) : (
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                            <line x1="23" y1="9" x2="17" y2="15" />
+                            <line x1="17" y1="9" x2="23" y2="15" />
+                          </svg>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className={`mic-circle-btn ${isRecording ? "recording" : ""}`}
+                        onClick={toggleRecording}
+                        disabled={isBusy || isTranscribing}
+                        aria-label={isRecording ? "Stop recording" : "Start voice input"}
+                        title={isRecording ? "Stop recording" : "Speak in English or Hinglish"}
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                          <line x1="12" y1="19" x2="12" y2="23" />
+                          <line x1="8" y1="23" x2="16" y2="23" />
+                        </svg>
+                      </button>
+                      <button
+                        type="submit"
+                        className="send-circle-btn"
+                        disabled={!input.trim() || isBusy || isRecording || isTranscribing}
+                        aria-label="Send"
+                      >
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <line x1="22" y1="2" x2="11" y2="13" />
                         <polygon points="22 2 15 22 11 13 2 9 22 2" />
                       </svg>
                     </button>
+                    </div>
+                    </div>
                   </form>
                 </div>
               )}
@@ -1081,15 +1325,8 @@ export default function GeniePage() {
             </div>
             <button
               type="button"
+              className="floating-order-close"
               aria-label="Hide order tracker"
-              style={{
-                border: "none",
-                background: "transparent",
-                color: "var(--text-muted)",
-                fontSize: 15,
-                lineHeight: 1,
-                padding: "2px 4px",
-              }}
               onClick={(e) => {
                 e.stopPropagation();
                 setOrderPopupHidden(true);
@@ -1228,10 +1465,66 @@ export default function GeniePage() {
                         Total exceeds ₹2,000 — requires second confirmation
                       </div>
                     )}
+
+                    {cart.restaurant && !groupOrder && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ width: "100%", marginTop: 4 }}
+                        disabled={groupBusy}
+                        onClick={() => void handleStartGroupOrder()}
+                      >
+                        {groupBusy ? "Creating Group Link..." : "Start Group Order (Share Link)"}
+                      </button>
+                    )}
                   </>
                 )}
               </div>
             </section>
+
+            {groupOrder && (
+              <section className="panel">
+                <div className="panel-header">
+                  <h2 className="panel-title">Group Order ({groupOrder.itemCount} items)</h2>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => void handleCopyGroupLink(groupOrder.shareCode)}
+                  >
+                    {groupCopied ? "Copied!" : "Copy Link"}
+                  </button>
+                </div>
+                <div className="cart-body">
+                  {groupError && <div className="error-box">{groupError}</div>}
+                  <div style={{ fontSize: 12, color: "var(--text-muted)", wordBreak: "break-all" }}>
+                    Share: /group/{groupOrder.shareCode}
+                  </div>
+                  {groupOrder.participants.map((p, idx) => (
+                    <div key={`${p.participantName}-${idx}`} className="cart-item" style={{ alignItems: "flex-start" }}>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 600 }}>{p.participantName}</div>
+                        <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                          {p.items.map((i) => `${i.dishName} ×${i.quantity}`).join(", ")}
+                        </div>
+                      </div>
+                      <span style={{ fontSize: 12.5, fontWeight: 600 }}>₹{p.subtotalRupees}</span>
+                    </div>
+                  ))}
+                  <div className="totals-row total">
+                    <span>Group Total</span>
+                    <span>₹{groupOrder.totalRupees}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={groupBusy || groupOrder.itemCount === 0}
+                    onClick={() => void handleImportGroupOrder(groupOrder.shareCode)}
+                  >
+                    {groupBusy ? "Importing..." : "Lock & Import to Cart"}
+                  </button>
+                </div>
+              </section>
+            )}
 
             <section className="panel">
               <div className="panel-header">

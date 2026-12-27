@@ -112,7 +112,9 @@ export async function previewOrder(
   }
 
   const effectiveDiet = stricterDiet(user.diet, input.sessionDiet);
-  const effectiveAllergens = [...user.allergens, ...(input.sessionAllergens ?? [])].sort();
+  const effectiveAllergens = Array.from(
+    new Set([...user.allergens, ...(input.sessionAllergens ?? [])])
+  ).sort();
 
   const itemsSnapshot: OrderItemSnapshot[] = [];
   for (const row of rows) {
@@ -351,7 +353,9 @@ export async function placeOrder(
   }
 
   const effectiveDiet = stricterDiet(user.diet, input.sessionDiet);
-  const effectiveAllergens = [...user.allergens, ...(input.sessionAllergens ?? [])].sort();
+  const effectiveAllergens = Array.from(
+    new Set([...user.allergens, ...(input.sessionAllergens ?? [])])
+  ).sort();
   if (
     effectiveDiet !== preview.profileSnapshot.diet ||
     JSON.stringify(effectiveAllergens) !== JSON.stringify([...preview.profileSnapshot.allergens].sort())

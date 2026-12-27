@@ -12,7 +12,10 @@ export type CommerceErrorCode =
   | "PREVIEW_INVALIDATED"
   | "HIGH_VALUE_CONFIRMATION_REQUIRED"
   | "ORDER_CANNOT_CANCEL"
-  | "CONFLICT";
+  | "CONFLICT"
+  | "GROUP_LOCKED"
+  | "GROUP_EXPIRED"
+  | "FORBIDDEN";
 
 export class CommerceError extends Error {
   constructor(

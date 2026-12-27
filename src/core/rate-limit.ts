@@ -46,3 +46,5 @@ export class SlidingWindowRateLimiter {
 
 export const loginRateLimiter = new SlidingWindowRateLimiter(15, 60_000);
 export const evalTokenRateLimiter = new SlidingWindowRateLimiter(120, 60_000);
+export const voiceRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
+export const groupOrderRateLimiter = new SlidingWindowRateLimiter(60, 60_000);

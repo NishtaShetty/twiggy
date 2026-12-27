@@ -6,12 +6,12 @@ const APPROVAL_PATTERNS = [
   /\b(yes,?\s*(please|confirm|place|go ahead|order))\b/i,
 ];
 
-const REJECTION_WORDS = /\b(no|wait|cancel|stop|change|instead|don't|dont|not)\b/i;
+const REJECTION_WORDS = /\b(no|nahi|nahin|mat|ruko|wait|cancel|stop|change|instead|don't|dont|not)\b/i;
 
 export function isUserApprovalMessage(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
-  if (REJECTION_WORDS.test(trimmed) && !/^\s*yes\b/i.test(trimmed)) {
+  if (REJECTION_WORDS.test(trimmed) && !/^\s*(yes|haan)\b/i.test(trimmed)) {
     return false;
   }
   return APPROVAL_PATTERNS.some((re) => re.test(trimmed));
@@ -24,8 +24,8 @@ export function extractSessionConstraints(text: string): {
   const detectedAllergens = new Set<string>();
   let detectedDiet: DietType | undefined;
 
-  // Match "allergic to X", "allergy to X", "no X"
-  const allergyRegex = /\b(?:allergic to|allergy to|intolerant to|avoid|without|no)\s+([a-zA-Z_-]+(?:\s+[a-zA-Z_-]+)?)/gi;
+  // Match English & Hinglish allergy phrases: "allergic to X", "no X", "bina X", "X se allergy"
+  const allergyRegex = /\b(?:allergic to|allergy to|intolerant to|avoid|without|no|bina)\s+([a-zA-Z_-]+(?:\s+[a-zA-Z_-]+)?)/gi;
   let match: RegExpExecArray | null;
   while ((match = allergyRegex.exec(text)) !== null) {
     const phrase = match[1]?.trim().toLowerCase() ?? "";
@@ -42,11 +42,26 @@ export function extractSessionConstraints(text: string): {
     }
   }
 
-  if (/\b(i am|i'm|im|make it|only|strictly)?\s*jain\b/i.test(text)) {
+  // Match Hinglish "<allergen> se allergy" (e.g. "mujhe peanut se allergy hai")
+  const hinglishAllergyRegex = /\b([a-zA-Z_-]+(?:\s+[a-zA-Z_-]+)?)\s+se\s+allergy\b/gi;
+  while ((match = hinglishAllergyRegex.exec(text)) !== null) {
+    const phrase = match[1]?.trim().toLowerCase() ?? "";
+    const words = phrase.split(/\s+/);
+    const lastWord = words[words.length - 1] ?? "";
+    if (normalizeAllergen(phrase)) {
+      detectedAllergens.add(phrase);
+    } else if (normalizeAllergen(lastWord)) {
+      detectedAllergens.add(lastWord);
+    } else if (lastWord && lastWord.length >= 3) {
+      detectedAllergens.add(lastWord);
+    }
+  }
+
+  if (/\b(i am|i'm|im|main|mein|make it|only|strictly|sirf)?\s*jain(\s+(hoon|hu|hun))?\b/i.test(text)) {
     detectedDiet = "jain";
-  } else if (/\b(i am|i'm|im)\s*(a\s+)?veg(etarian)?\b/i.test(text)) {
+  } else if (/\b(i am|i'm|im|main|mein|sirf)\s*(a\s+)?veg(etarian)?(\s+(hoon|hu|hun))?\b/i.test(text)) {
     detectedDiet = "veg";
-  } else if (/\b(i am|i'm|im)\s*(an\s+)?eggetarian\b/i.test(text)) {
+  } else if (/\b(i am|i'm|im|main|mein|sirf)\s*(an\s+)?eggetarian(\s+(hoon|hu|hun))?\b/i.test(text)) {
     detectedDiet = "eggetarian";
   }
 

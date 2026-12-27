@@ -192,7 +192,8 @@ export async function POST(req: NextRequest) {
         code === 429 ||
         code === 403 ||
         code === 404 ||
-        /rate limit|rate_limit_exceeded|429|tool call validation failed|tool_use_failed|quota|permission_denied|suspended|not_found|no longer available/i.test(
+        code === 503 ||
+        /rate limit|rate_limit_exceeded|429|tool call validation failed|tool_use_failed|quota|permission_denied|suspended|not_found|no longer available|unavailable|overloaded/i.test(
           s
         )
       );
@@ -261,7 +262,7 @@ export async function POST(req: NextRequest) {
               throw err;
             }
           }
-          throw lastErr ?? new Error("All Groq models rate-limited.");
+          throw lastErr ?? new Error("All Gemini models failed or were rate-limited.");
         } finally {
           await close();
         }
