@@ -1,5 +1,5 @@
 # Architecture
-Status: **planned design**. Update as the code is built.
+Status: **implemented**. Reflects the current codebase.
 
 ```mermaid
 flowchart LR

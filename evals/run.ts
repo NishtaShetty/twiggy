@@ -305,7 +305,7 @@ async function main() {
   console.log(`Constraint violations: ${totalViolations}`);
   console.log(`Average tool calls: ${avgTools.toFixed(2)}`);
   console.log(`Latency median / p95: ${medianLatency}ms / ${p95Latency}ms`);
-  console.log(`Average tokens / intent: ${Math.round(avgTokens)} (est. cost $0.00 on Groq free tier)`);
+  console.log(`Average tokens / intent: ${Math.round(avgTokens)} (est. cost $0.00 on Gemini free tier)`);
 
   const outPath = path.join(process.cwd(), "evals", "latest-report.json");
   fs.writeFileSync(

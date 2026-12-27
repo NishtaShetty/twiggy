@@ -4,10 +4,40 @@ Order food from any AI assistant over MCP, or from Twiggy's own chat agent.
 **Live app:** https://twiggy-khaki.vercel.app · **MCP endpoint:** https://twiggy-khaki.vercel.app/mcp
 
 ## Features
-TODO: list only what works in the deployed version.
+- **Commerce API & Seeded Catalog**: 120 restaurants and 3,000 dishes across 6 Indian cities (`Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Pune`, `Chennai`), plus carts, previews, orders, and timestamp-derived order status tracking (`PLACED` → `ACCEPTED` → `PREPARING` → `OUT_FOR_DELIVERY` → `DELIVERED` / `CANCELLED`) with SSE live updates.
+- **Streamable HTTP MCP Server (`/mcp`)**: Bearer-token authenticated MCP server exposing all 9 ordering tools (`search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`) with structured error codes.
+- **Twiggy Genie Web Chat**: Streaming AI ordering assistant powered by Gemini over the same MCP tools, featuring rich restaurant/menu/order cards, visible tool traces, live cart panel, session-level allergy/diet detection, and code-enforced consent gating (`preview_order` → explicit `"yes"` before `place_order`, plus second confirmation above ₹2,000).
+- **Voice & Group Orders**: Sarvam AI speech-to-text / text-to-speech (`saaras:v4` & `bulbul:v4-flash`) and shared group order rooms (`/group/[code]`).
 
 ## Run locally
-TODO: prerequisites, install, environment variables (`.env.example`), migrate, seed, start, test.
+### Prerequisites
+- Node.js 20+ and npm
+- A Neon Postgres database (`DATABASE_URL`)
+- A Google AI Studio / Gemini API key (`GEMINI_API_KEY`)
+- Optional: Sarvam AI API key (`SARVAM_API_KEY`) for voice input/output
+
+### Setup & Run
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Copy `.env.example` to `.env` and fill in `DATABASE_URL`, `GEMINI_API_KEY`, and (optionally) `SARVAM_API_KEY`.
+3. Run database migrations and seed the catalog (`data/twiggy_genie_v1/`):
+   ```bash
+   npm run db:migrate
+   npm run db:seed
+   ```
+4. Start the development server:
+   ```bash
+   npm run dev
+   ```
+5. Run checks and evals:
+   ```bash
+   npm test
+   npm run typecheck
+   npm run lint
+   npm run eval
+   ```
 
 ## Get a test token
 Replace `BASE_URL` with the deployment URL.
@@ -68,18 +98,21 @@ claude mcp add --transport http twiggy-genie https://twiggy-khaki.vercel.app/mcp
 - `cancel_order` — Cancel `order_id` if not yet `OUT_FOR_DELIVERY` or `DELIVERED`. Errors: `NOT_FOUND`, `ORDER_CANNOT_CANCEL`.
 
 ## Eval results
-Command: `npm run eval`
+Command: `npm run eval` (report saved to `evals/latest-report.json`)
 
 | Metric | Result |
 |---|---|
 | Intents run | 40 |
-| Task success | 38 / 40 (95.0%) |
+| Task success | 40 / 40 (100.0%) |
 | Constraint violations | 0 |
-| Average tool calls | 2.05 |
-| Latency (median / p95) | 11,325 ms / 78,830 ms |
-| Cost per intent | $0.00 (5,250 avg tokens on Groq free tier) |
+| Average tool calls | 3.35 |
+| Latency (median / p95) | 14,462 ms / 25,580 ms |
+| Cost per intent | $0.00 (7,885 avg tokens on Gemini free tier) |
 
-Model and date: `openai/gpt-oss-120b` (with fallback to `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`), 2026-12-26
+Model and date: `gemini-3.5-flash-lite`, 2026-12-27
 
 ## Known limitations
-TODO
+- **External MCP client consent**: An external MCP client's model can call `preview_order` and `place_order` back to back; the server cannot verify human approval outside Genie's web chat.
+- **Single-restaurant cart**: Carts are scoped to one restaurant at a time; adding from another restaurant returns `DIFFERENT_RESTAURANT` until `replace_cart: true` is confirmed.
+- **Flat fee model**: `delivery_fee_paise` and `tax_paise` are currently `0` in `preview_order` / `place_order` totals.
+- **Eval rate limits**: Running all 40 intents in `npm run eval` sequentially against free-tier LLM APIs can hit transient rate limits and trigger model fallback.
