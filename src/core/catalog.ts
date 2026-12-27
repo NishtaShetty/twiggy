@@ -75,6 +75,14 @@ function isDishSafeForUser(
   return true;
 }
 
+export function matchesSearchQuery(query: string | undefined, target: string): boolean {
+  const q = query?.trim().toLowerCase();
+  if (!q) return true;
+  if (target.toLowerCase().includes(q)) return true;
+  const qCompact = q.replace(/[^a-z0-9]/g, "");
+  return qCompact.length >= 3 && target.toLowerCase().replace(/[^a-z0-9]/g, "").includes(qCompact);
+}
+
 export async function searchRestaurants(
   user: AuthenticatedUser,
   filters: SearchFilters = {},
@@ -141,7 +149,6 @@ export async function searchRestaurants(
     dishesByRest.set(d.restaurantId, arr);
   }
 
-  const q = filters.query?.trim().toLowerCase();
   const safeOnly = filters.safeOnly ?? true;
   const results: RestaurantSearchResult[] = [];
 
@@ -150,16 +157,15 @@ export async function searchRestaurants(
     if (filters.openOnly && !openNow) continue;
 
     const restMatchesQuery =
-      !q ||
-      r.name.toLowerCase().includes(q) ||
-      r.cuisine.toLowerCase().includes(q);
+      matchesSearchQuery(filters.query, r.name) ||
+      matchesSearchQuery(filters.query, r.cuisine);
 
     const restDishes = dishesByRest.get(r.id) ?? [];
     const matchingDishes: DishSummary[] = [];
 
     for (const d of restDishes) {
       if (safeOnly && !isDishSafeForUser(d, user, extraAllergens)) continue;
-      const dishMatchesQuery = !q || restMatchesQuery || d.name.toLowerCase().includes(q);
+      const dishMatchesQuery = restMatchesQuery || matchesSearchQuery(filters.query, d.name);
       if (!dishMatchesQuery) continue;
 
       const etaMinutes = computeEtaMinutes({

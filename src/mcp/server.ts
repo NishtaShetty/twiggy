@@ -212,7 +212,7 @@ export function createTwiggyMcpServer(user: AuthenticatedUser): McpServer {
     },
     async (args) => {
       try {
-        const menu = await getMenu(user, args.restaurant_id, { safeOnly: args.safe_only });
+        const menu = await getMenu(user, args.restaurant_id, { safeOnly: args.safe_only ?? true });
         return okResult(menu);
       } catch (err) {
         return errResult(err);

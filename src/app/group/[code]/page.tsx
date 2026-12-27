@@ -1,16 +1,18 @@
 "use client";
 
+import { Home, Minus, Plus, Search, Sparkles, Star, Trash2, Users } from "lucide-react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 const ALLERGEN_OPTIONS = [
-  "peanut",
-  "tree_nut",
-  "dairy",
-  "gluten",
-  "soy",
-  "egg",
-  "shellfish",
+  { id: "peanut", label: "Peanut" },
+  { id: "tree_nut", label: "Tree Nut" },
+  { id: "dairy", label: "Dairy" },
+  { id: "gluten", label: "Gluten" },
+  { id: "soy", label: "Soy" },
+  { id: "egg", label: "Egg" },
+  { id: "shellfish", label: "Shellfish" },
 ] as const;
 
 type DietOption = "veg" | "jain" | "eggetarian" | "nonveg";
@@ -232,50 +234,90 @@ export default function GroupOrderJoinPage() {
     groupOrder.status === "OPEN" && !groupOrder.isExpired && groupOrder.restaurant.isOpenNow;
 
   return (
-    <div style={{ minHeight: "100dvh", padding: "24px 16px 48px", background: "var(--bg-base)" }}>
-      <div style={{ maxWidth: 1040, margin: "0 auto", display: "grid", gap: 18 }}>
-        <header
-          className="panel"
-          style={{
-            padding: "18px 22px",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 12,
-          }}
-        >
-          <div>
-            <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--accent)" }}>
-              Twiggy Genie · Group Order
-            </div>
-            <h1 className="serif" style={{ margin: "4px 0 2px", fontSize: 26 }}>
-              {groupOrder.restaurant.name}
-            </h1>
-            <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
-              {groupOrder.restaurant.cuisine} · {groupOrder.restaurant.city} · Rating {groupOrder.restaurant.rating}
-            </div>
+    <div className="studio-shell">
+      <svg className="bg-decor" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="groupOrb1" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#cbd5e1" stopOpacity="0.4" />
+            <stop offset="100%" stopColor="#cbd5e1" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="groupOrb2" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#fdba74" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#fdba74" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <circle cx="380" cy="460" r="280" fill="url(#groupOrb1)" />
+        <circle cx="1120" cy="240" r="260" fill="url(#groupOrb2)" />
+        <path d="M0 0 H420 C310 90 190 145 0 210 Z" fill="#e2e8f0" opacity="0.42" />
+        <path d="M1440 900 H820 C1020 775 1230 695 1440 650 Z" fill="#dbeafe" opacity="0.35" />
+      </svg>
+
+      <aside className="sidebar">
+        <div className="sidebar-group">
+          <div className="logo-mark" title="Twiggy Genie">
+            <Sparkles size={20} strokeWidth={2.2} />
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span className={`pill ${isOpenForEdits ? "pill-accent" : "pill-danger"}`}>
-              {groupOrder.isExpired
-                ? "EXPIRED"
-                : !groupOrder.restaurant.isOpenNow
-                  ? "CLOSED"
-                  : groupOrder.status}
-            </span>
-            <span className="pill">Total: ₹{groupOrder.totalRupees}</span>
+          <Link href="/" className="nav-icon-btn" title="Back to Genie" aria-label="Back to Genie">
+            <Home size={19} strokeWidth={2} />
+          </Link>
+        </div>
+      </aside>
+
+      <div className="workspace" style={{ overflowY: "auto" }}>
+        <header className="topbar">
+          <div className="brand-title">Twiggy Genie</div>
+          <div className="topbar-right">
+            <div className="mcp-pill">
+              <span className="mcp-dot" />
+              <span>Group Order · {groupOrder.restaurant.name}</span>
+            </div>
           </div>
         </header>
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))",
-            gap: 18,
-            alignItems: "start",
-          }}
-        >
+        <div className="group-page-wrap">
+          <header className="panel group-header-card">
+            <div>
+              <div
+                className="inline-icon-meta"
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.06em",
+                  color: "var(--accent)",
+                  marginBottom: 4,
+                }}
+              >
+                <Users size={13} /> Group Order
+              </div>
+              <h1 className="serif" style={{ margin: "2px 0", fontSize: 26 }}>
+                {groupOrder.restaurant.name}
+              </h1>
+              <div className="inline-icon-meta" style={{ fontSize: 13, color: "var(--text-muted)" }}>
+                <span>{groupOrder.restaurant.cuisine}</span>
+                <span>·</span>
+                <span>{groupOrder.restaurant.city}</span>
+                <span>·</span>
+                <span className="inline-icon-meta">
+                  <Star size={13} fill="#f59e0b" color="#f59e0b" /> {groupOrder.restaurant.rating}
+                </span>
+              </div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span className={`pill ${isOpenForEdits ? "pill-accent" : "pill-danger"}`}>
+                {groupOrder.isExpired
+                  ? "EXPIRED"
+                  : !groupOrder.restaurant.isOpenNow
+                    ? "CLOSED"
+                    : groupOrder.status}
+              </span>
+              <span className="pill" style={{ fontWeight: 700 }}>
+                Total: ₹{groupOrder.totalRupees}
+              </span>
+            </div>
+          </header>
+
+          <div className="group-columns">
           {/* Left: Your Info + Menu */}
           <div style={{ display: "grid", gap: 16 }}>
             <section className="panel" style={{ padding: 18 }}>
@@ -311,19 +353,19 @@ export default function GroupOrderJoinPage() {
                 <label>Allergens to Exclude</label>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                   {ALLERGEN_OPTIONS.map((a) => {
-                    const active = allergens.includes(a);
+                    const active = allergens.includes(a.id);
                     return (
                       <button
-                        key={a}
+                        key={a.id}
                         type="button"
-                        className={`pill ${active ? "pill-danger" : ""}`}
+                        className={`filter-pill ${active ? "danger" : ""}`}
                         onClick={() =>
                           setAllergens((prev) =>
-                            prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]
+                            prev.includes(a.id) ? prev.filter((x) => x !== a.id) : [...prev, a.id]
                           )
                         }
                       >
-                        {a}
+                        {a.label}
                       </button>
                     );
                   })}
@@ -332,20 +374,24 @@ export default function GroupOrderJoinPage() {
             </section>
 
             <section className="panel" style={{ padding: 18 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
                 <h2 className="panel-title">Menu ({filteredDishes.length})</h2>
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search dishes..."
-                  style={{
-                    padding: "7px 11px",
-                    borderRadius: 10,
-                    border: "1px solid var(--border-warm)",
-                    fontSize: 13,
-                    width: 180,
-                  }}
-                />
+                <div className="group-search-box">
+                  <Search size={14} color="var(--text-muted)" />
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search dishes..."
+                    style={{
+                      border: "none",
+                      outline: "none",
+                      background: "transparent",
+                      fontSize: 13,
+                      width: "100%",
+                      color: "var(--text)",
+                    }}
+                  />
+                </div>
               </div>
 
               {actionError && (
@@ -354,27 +400,37 @@ export default function GroupOrderJoinPage() {
                 </div>
               )}
 
-              <div style={{ display: "grid", gap: 10, maxHeight: 460, overflowY: "auto" }}>
-                {filteredDishes.map((dish) => (
-                  <div key={dish.id} className="cart-item" style={{ paddingBottom: 10 }}>
-                    <div>
-                      <div style={{ fontSize: 14, fontWeight: 600 }}>{dish.name}</div>
-                      <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                        ₹{dish.priceRupees} · {dish.vegType}
-                        {dish.jainFriendly ? " · Jain" : ""} · Spice {dish.spiceLevel}/5
-                        {dish.allergens.length > 0 ? ` · Contains: ${dish.allergens.join(", ")}` : ""}
+              <div className="group-menu-list">
+                {filteredDishes.map((dish) => {
+                  const dotColor =
+                    dish.vegType === "veg" ? "#16a34a" : dish.vegType === "egg" ? "#d97706" : "#dc2626";
+                  return (
+                    <div key={dish.id} className="cart-item" style={{ paddingBottom: 10 }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                          <span className="veg-indicator" style={{ borderColor: dotColor }}>
+                            <span style={{ background: dotColor }} />
+                          </span>
+                          <span style={{ fontSize: 14, fontWeight: 600 }}>{dish.name}</span>
+                        </div>
+                        <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
+                          ₹{dish.priceRupees} · Spice {dish.spiceLevel}/5
+                          {dish.jainFriendly ? " · Jain" : ""}
+                          {dish.allergens.length > 0 ? ` · Contains: ${dish.allergens.join(", ")}` : ""}
+                        </div>
                       </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary inline-icon-btn"
+                        disabled={!isOpenForEdits || busyDishId === dish.id}
+                        onClick={() => void handleAddDish(dish.id)}
+                      >
+                        <Plus size={13} />
+                        <span>{busyDishId === dish.id ? "Adding..." : "Add"}</span>
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-primary"
-                      disabled={!isOpenForEdits || busyDishId === dish.id}
-                      onClick={() => void handleAddDish(dish.id)}
-                    >
-                      {busyDishId === dish.id ? "Adding..." : "Add"}
-                    </button>
-                  </div>
-                ))}
+                  );
+                })}
                 {filteredDishes.length === 0 && (
                   <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
                     No dishes match your dietary filters.
@@ -385,10 +441,14 @@ export default function GroupOrderJoinPage() {
           </div>
 
           {/* Right: Live Group Cart */}
-          <section className="panel" style={{ padding: 18 }}>
+          <section className="panel group-cart-panel">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <h2 className="panel-title">Live Group Cart ({groupOrder.itemCount} items)</h2>
-              <span style={{ fontSize: 14, fontWeight: 700 }}>₹{groupOrder.totalRupees}</span>
+              <h2 className="panel-title">
+                Live Group Cart ({groupOrder.itemCount} {groupOrder.itemCount === 1 ? "item" : "items"})
+              </h2>
+              <span style={{ fontSize: 15, fontWeight: 700, color: "var(--accent)" }}>
+                ₹{groupOrder.totalRupees}
+              </span>
             </div>
 
             {groupOrder.participants.length === 0 ? (
@@ -396,22 +456,27 @@ export default function GroupOrderJoinPage() {
                 No items added yet. Enter your name and add dishes from the menu!
               </div>
             ) : (
-              <div style={{ display: "grid", gap: 14 }}>
+              <div style={{ display: "grid", gap: 12 }}>
                 {groupOrder.participants.map((p, idx) => (
                   <div
                     key={`${p.participantName}-${idx}`}
                     style={{
                       padding: 12,
-                      borderRadius: 12,
-                      border: "1px solid var(--border-warm)",
-                      background: "rgba(255,255,255,0.7)",
+                      borderRadius: 14,
+                      border: p.isMine ? "1px solid rgba(234, 88, 12, 0.35)" : "1px solid var(--border-warm)",
+                      background: p.isMine ? "rgba(255, 247, 237, 0.6)" : "rgba(255,255,255,0.75)",
                     }}
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                      <strong style={{ fontSize: 13.5 }}>
-                        {p.participantName} {p.isMine ? "(You)" : ""}
-                      </strong>
-                      <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-muted)" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <strong style={{ fontSize: 13.5 }}>{p.participantName}</strong>
+                        {p.isMine && (
+                          <span className="pill pill-accent" style={{ fontSize: 10.5, padding: "1px 7px" }}>
+                            You
+                          </span>
+                        )}
+                      </div>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
                         ₹{p.subtotalRupees}
                       </span>
                     </div>
@@ -422,23 +487,23 @@ export default function GroupOrderJoinPage() {
                             {item.dishName} · ₹{item.lineTotalRupees}
                           </div>
                           {p.isMine && isOpenForEdits ? (
-                            <div className="qty-controls">
+                            <div className="qty-stepper">
                               <button
                                 type="button"
-                                className="btn btn-sm"
+                                className="qty-stepper-btn"
+                                aria-label={item.quantity === 1 ? `Remove ${item.dishName}` : `Decrease ${item.dishName}`}
                                 onClick={() => void handleUpdateItem(item.id, item.quantity - 1)}
                               >
-                                -
+                                {item.quantity === 1 ? <Trash2 size={12} /> : <Minus size={12} />}
                               </button>
-                              <span style={{ fontSize: 12.5, minWidth: 16, textAlign: "center" }}>
-                                {item.quantity}
-                              </span>
+                              <span className="qty-stepper-val">{item.quantity}</span>
                               <button
                                 type="button"
-                                className="btn btn-sm"
+                                className="qty-stepper-btn"
+                                aria-label={`Increase ${item.dishName}`}
                                 onClick={() => void handleUpdateItem(item.id, item.quantity + 1)}
                               >
-                                +
+                                <Plus size={12} />
                               </button>
                             </div>
                           ) : (
@@ -454,6 +519,7 @@ export default function GroupOrderJoinPage() {
               </div>
             )}
           </section>
+        </div>
         </div>
       </div>
     </div>
