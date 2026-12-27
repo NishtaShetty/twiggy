@@ -7,7 +7,7 @@ Order food from any AI assistant over MCP, or from Twiggy's own chat agent.
 - **Commerce API & Seeded Catalog**: 120 restaurants and 3,000 dishes across 6 Indian cities (`Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Pune`, `Chennai`), plus carts, previews, orders, and timestamp-derived order status tracking (`PLACED` → `ACCEPTED` → `PREPARING` → `OUT_FOR_DELIVERY` → `DELIVERED` / `CANCELLED`) with SSE live updates.
 - **Streamable HTTP MCP Server (`/mcp`)**: Bearer-token authenticated MCP server exposing all 9 ordering tools (`search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`) with structured error codes.
 - **Twiggy Genie Web Chat**: Streaming AI ordering assistant powered by Gemini over the same MCP tools, featuring rich restaurant/menu/order cards, visible tool traces, live cart panel, session-level allergy/diet detection, and code-enforced consent gating (`preview_order` → explicit `"yes"` before `place_order`, plus second confirmation above ₹2,000).
-- **Voice & Group Orders**: Sarvam AI speech-to-text / text-to-speech (`saaras:v4` & `bulbul:v4-flash`) and shared group order rooms (`/group/[code]`).
+- **Voice, Group Orders & Contextual Suggestions**: Sarvam AI speech-to-text / text-to-speech (`saaras:v4` & `bulbul:v4-flash`), shared group order rooms (`/group/[code]`), and `Asia/Kolkata` time-of-day + Open-Meteo weather suggestions (`/api/suggestions`).
 
 ## Run locally
 ### Prerequisites

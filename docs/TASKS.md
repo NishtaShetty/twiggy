@@ -26,6 +26,6 @@
 - [x] Runner for all 40 intents
 - [x] Results in README, failures logged
 ## 9. Finish
-- [ ] Bonus features
-- [ ] README, ARCHITECTURE.md, walkthrough notes
-- [ ] No secrets in git history
+- [x] Bonus features (Voice STT/TTS, Hinglish, Group orders, Time-of-day & Weather suggestions)
+- [x] README, ARCHITECTURE.md, walkthrough notes
+- [x] No secrets in git history

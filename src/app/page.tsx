@@ -237,6 +237,8 @@ export default function GeniePage() {
   const [editingDrawerAddr, setEditingDrawerAddr] = useState(false);
   const [drawerAddrDraft, setDrawerAddrDraft] = useState("");
   const [savingDrawerAddr, setSavingDrawerAddr] = useState(false);
+  const [contextualChips, setContextualChips] = useState<Array<{ label: string; prompt: string }>>([]);
+  const [weatherBadge, setWeatherBadge] = useState<string | null>(null);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const convIdRef = useRef<string | undefined>(undefined);
@@ -306,6 +308,22 @@ export default function GeniePage() {
     }
     void init();
   }, [router, refreshCartAndOrders]);
+
+  useEffect(() => {
+    if (!user?.city) return;
+    let active = true;
+    fetch("/api/suggestions")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { chips?: Array<{ label: string; prompt: string }>; weather?: { label: string } | null } | null) => {
+        if (!active || !data) return;
+        if (Array.isArray(data.chips)) setContextualChips(data.chips);
+        setWeatherBadge(data.weather?.label ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.city]);
 
   const transport = useMemo(
     () =>
@@ -1390,14 +1408,19 @@ export default function GeniePage() {
                                 : part.type.replace(/^tool-/, "");
                             if (
                               toolName === "search_restaurants" &&
-                              part.state === "output-available" &&
-                              hasSearchResults
+                              part.state === "output-available"
                             ) {
-                              const out = "output" in part && part.output && typeof part.output === "object"
-                                ? (part.output as { restaurants?: unknown[] })
-                                : null;
-                              if (!Array.isArray(out?.restaurants) || out.restaurants.length === 0) {
+                              if (completedToolNames.includes("get_menu")) {
                                 return null;
+                              }
+                              if (hasSearchResults) {
+                                const out =
+                                  "output" in part && part.output && typeof part.output === "object"
+                                    ? (part.output as { restaurants?: unknown[] })
+                                    : null;
+                                if (!Array.isArray(out?.restaurants) || out.restaurants.length === 0) {
+                                  return null;
+                                }
                               }
                             }
                             return (
@@ -1449,6 +1472,22 @@ export default function GeniePage() {
                   </div>
 
                   <div className="quick-actions-strip">
+                    {weatherBadge && (
+                      <span className="voice-status-pill" title="Local weather">
+                        {weatherBadge}
+                      </span>
+                    )}
+                    {contextualChips.map((qa) => (
+                      <button
+                        key={`ctx-${qa.label}`}
+                        type="button"
+                        className="filter-pill"
+                        disabled={isBusy}
+                        onClick={() => void sendText(qa.prompt)}
+                      >
+                        {qa.label}
+                      </button>
+                    ))}
                     {CHAT_QUICK_ACTIONS.map((qa) => (
                       <button
                         key={qa.label}

@@ -26,22 +26,27 @@ export function getGeminiModel() {
 
 export function buildGenieSystemPrompt(
   user: AuthenticatedUser,
-  pastOrderMemory: string[] = []
+  pastOrderMemory: string[] = [],
+  mealContext?: string
 ): string {
   const memoryLine =
     pastOrderMemory.length > 0
       ? `Recent past orders (use for 'your usual?' suggestions when helpful): ${pastOrderMemory.join(" | ")}.`
       : "";
+  const contextLine = mealContext
+    ? `Local time & weather context (use only to tailor suggestions when the user asks for recommendations; still ask 1 clarifying question on vague prompts): ${mealContext}.`
+    : "";
 
   return [
     "You are Twiggy Genie, a helpful food-ordering assistant.",
     `Current user profile: city=${user.city}, diet=${user.diet}, allergens=[${user.allergens.join(", ") || "none"}], default_budget_rupees=${user.defaultBudgetPaise / 100}.`,
     ...(memoryLine ? [memoryLine] : []),
+    ...(contextLine ? [contextLine] : []),
     "",
     "Rules you must follow:",
     "1. You can ONLY inspect restaurants, menus, carts, and orders using the MCP tools.",
     "2. Never invent restaurant names, dish IDs, prices, or order IDs. Report tool errors honestly.",
-    "3. Ask AT MOST ONE clarifying question when the request is vague and has no dish, cuisine, or category (e.g. 'something nice' or 'make it two' when the cart is empty) — do NOT call add_to_cart on vague requests until the user clarifies. Otherwise act and state your assumption.",
+    "3. Ask AT MOST ONE clarifying question when the user has not specified a dish, food category, or clear dish attributes (e.g. 'something nice', 'something from Tadka Cafe 73', or 'make it two' when the cart is empty). If they named a restaurant without picking a dish, you may call search_restaurants and get_menu to show the menu, then ask which dish they want — do NOT call add_to_cart or preview_order until they choose (unless they explicitly say 'pick for me' or 'surprise me'). Otherwise act and state your assumption.",
     "4. Handle multi-turn edits naturally (e.g. 'make it two', 'swap it for something less spicy') using view_cart, update_cart_item, and add_to_cart.",
     "5. If add_to_cart returns DIFFERENT_RESTAURANT, ask the user if they want to replace their current cart, and only pass replace_cart: true after they say yes.",
     "6. Always call preview_order and show the full cart summary (items, total in ₹, ETA, address) and ask the user for 'yes' BEFORE calling place_order. Never call place_order in the same turn as preview_order.",
