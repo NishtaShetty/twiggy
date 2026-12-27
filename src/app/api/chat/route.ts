@@ -13,6 +13,7 @@ import { buildGenieSystemPrompt, createGenieMcpToolset, getGeminiModelChain } fr
 import type { AuthenticatedUser } from "@/core/auth";
 import { requireRequestUser } from "@/core/http-auth";
 import { handleApiError } from "@/core/http-commerce";
+import { getUserOrderMemory } from "@/core/orders";
 import { getDb } from "@/db";
 import { conversations, messages as messagesTable, type DietType } from "@/db/schema";
 
@@ -180,6 +181,7 @@ export async function POST(req: NextRequest) {
       priorPreviewIds,
     });
 
+    const pastOrderMemory = await getUserOrderMemory(user.id);
     const modelMessages = await convertToModelMessages(trimUiMessagesForContext(uiMessages));
     const modelChain = getGeminiModelChain();
 
@@ -205,7 +207,7 @@ export async function POST(req: NextRequest) {
             try {
               const result = streamText({
                 model: entry.model,
-                system: buildGenieSystemPrompt(effectiveUser),
+                system: buildGenieSystemPrompt(effectiveUser, pastOrderMemory),
                 messages: modelMessages,
                 tools,
                 maxOutputTokens: 1024,

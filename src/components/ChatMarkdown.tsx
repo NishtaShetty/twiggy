@@ -165,7 +165,12 @@ export function ChatMarkdown({ text }: { text: string }) {
     }
     blocks.push(
       <p key={key++} className="chat-para">
-        {renderInline(paraLines.join(" "))}
+        {paraLines.map((pl, idx) => (
+          <React.Fragment key={idx}>
+            {idx > 0 && <br />}
+            {renderInline(pl)}
+          </React.Fragment>
+        ))}
       </p>
     );
   }

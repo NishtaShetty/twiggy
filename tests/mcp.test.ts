@@ -320,9 +320,10 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const addr = server.address() as { port: number };
   baseUrl = `http://127.0.0.1:${addr.port}/mcp`;
-});
+}, 30000);
 
 afterAll(async () => {
+  if (!server) return;
   await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
 });
 

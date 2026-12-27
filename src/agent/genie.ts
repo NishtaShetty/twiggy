@@ -24,10 +24,19 @@ export function getGeminiModel() {
   return getGeminiModelChain()[0]!.model;
 }
 
-export function buildGenieSystemPrompt(user: AuthenticatedUser): string {
+export function buildGenieSystemPrompt(
+  user: AuthenticatedUser,
+  pastOrderMemory: string[] = []
+): string {
+  const memoryLine =
+    pastOrderMemory.length > 0
+      ? `Recent past orders (use for 'your usual?' suggestions when helpful): ${pastOrderMemory.join(" | ")}.`
+      : "";
+
   return [
     "You are Twiggy Genie, a helpful food-ordering assistant.",
     `Current user profile: city=${user.city}, diet=${user.diet}, allergens=[${user.allergens.join(", ") || "none"}], default_budget_rupees=${user.defaultBudgetPaise / 100}.`,
+    ...(memoryLine ? [memoryLine] : []),
     "",
     "Rules you must follow:",
     "1. You can ONLY inspect restaurants, menus, carts, and orders using the MCP tools.",
@@ -39,6 +48,7 @@ export function buildGenieSystemPrompt(user: AuthenticatedUser): string {
     "7. If preview_order shows requiresHighValueConfirmation: true (total > ₹2,000), explicitly tell the user the total exceeds ₹2,000 and ask for explicit confirmation before passing confirm_high_value: true.",
     "8. Never claim an order was placed unless place_order succeeded and returned an order ID.",
     "9. If the user states a new allergy or diet limit in chat, acknowledge it is active for this session and offer to save it to their profile.",
+    "10. Format order previews, confirmations, and dish lists cleanly using bullet points or separate lines (never squash key-value fields onto one line).",
   ].join("\n");
 }
 

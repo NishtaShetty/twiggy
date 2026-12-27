@@ -496,7 +496,43 @@ export async function listUserOrders(
     .orderBy(desc(orders.placedAt))
     .limit(20);
 
-  return rows.map((o) => formatOrderResponse(o, o.restaurantId, clock()));
+  if (rows.length === 0) return [];
+  const restRows = await db.select({ id: restaurants.id, name: restaurants.name }).from(restaurants);
+  const nameMap = new Map(restRows.map((r) => [r.id, r.name]));
+
+  return rows.map((o) => formatOrderResponse(o, nameMap.get(o.restaurantId) ?? o.restaurantId, clock()));
+}
+
+export async function getUserOrderMemory(userId: string): Promise<string[]> {
+  const db = getDb();
+  const past = await db
+    .select({
+      restaurantId: orders.restaurantId,
+      itemsSnapshot: orders.itemsSnapshot,
+      cancelledAt: orders.cancelledAt,
+    })
+    .from(orders)
+    .where(eq(orders.userId, userId))
+    .orderBy(desc(orders.placedAt))
+    .limit(10);
+
+  const restIds = Array.from(new Set(past.filter((o) => !o.cancelledAt).map((o) => o.restaurantId)));
+  if (restIds.length === 0) return [];
+
+  const restRows = await db
+    .select({ id: restaurants.id, name: restaurants.name })
+    .from(restaurants);
+  const nameMap = new Map(restRows.map((r) => [r.id, r.name]));
+
+  const summaries: string[] = [];
+  for (const ord of past) {
+    if (ord.cancelledAt) continue;
+    const rName = nameMap.get(ord.restaurantId) ?? ord.restaurantId;
+    const items = ord.itemsSnapshot.map((i) => `${i.quantity}x ${i.dishName}`).join(", ");
+    if (items) summaries.push(`${rName}: ${items}`);
+    if (summaries.length >= 3) break;
+  }
+  return summaries;
 }
 
 export async function cancelOrder(
